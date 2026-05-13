@@ -69,6 +69,42 @@ class ResumeBrief(BaseModel):
     model_config = {"from_attributes": True}
 
 
+OutcomeValue = Literal["hired", "rejected", "shortlisted", "interviewed", "withdrawn"]
+
+
+class CandidateOutcomeCreate(BaseModel):
+    jd_id: UUID
+    resume_id: UUID
+    outcome: OutcomeValue
+    reason: str = ""
+    decision_notes: str = ""
+    decision_date: date | None = None
+    source: str = "manual"
+
+
+class CandidateOutcomeUpdate(BaseModel):
+    outcome: OutcomeValue | None = None
+    reason: str | None = None
+    decision_notes: str | None = None
+    decision_date: date | None = None
+    source: str | None = None
+
+
+class CandidateOutcomeResponse(BaseModel):
+    id: UUID
+    jd_id: UUID
+    jd_title: str = ""
+    resume_id: UUID
+    outcome: OutcomeValue
+    reason: str = ""
+    decision_notes: str = ""
+    decision_date: date | None = None
+    source: str = ""
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
 class ResumeDetail(BaseModel):
     """简历详情（根据权限控制 PII 展示）"""
     id: UUID
@@ -167,11 +203,18 @@ class CandidateMatchInfo(BaseModel):
     rank: int
     resume_id: UUID
     overall_score: float  # 0-100
+    decision: Literal["qualified", "borderline", "not_qualified"] = "borderline"
+    decision_confidence: float = 0.0
+    must_have_pass: bool = True
     summary: str  # 综合评价
     matched_skills: list[dict]  # [{skill, evidence, confidence}]
     missing_skills: list[str]
+    deal_breakers: list[str] = Field(default_factory=list)
     strengths: list[str] = Field(default_factory=list)
     gaps: list[str] = Field(default_factory=list)
+    similar_hired_patterns: list[str] = Field(default_factory=list)
+    similar_rejected_patterns: list[str] = Field(default_factory=list)
+    risk_flags: list[str] = Field(default_factory=list)
     benchmark_comparison: str = ""  # 与历史标杆的对比分析
 
 
@@ -181,5 +224,7 @@ class MatchResponse(BaseModel):
     jd_title: str = ""
     benchmark_jds: list[str] = Field(default_factory=list)  # 历史标杆 JD 标题
     benchmark_count: int = 0
+    positive_benchmark_count: int = 0
+    negative_benchmark_count: int = 0
     ranked_candidates: list[CandidateMatchInfo] = Field(default_factory=list)
     created_at: datetime

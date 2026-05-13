@@ -1,19 +1,19 @@
 import { useState } from "react";
-import { Select, SimpleGrid, Table, Text, Group, Stack, Card, Badge } from "@mantine/core";
+import { Select, SimpleGrid, Table, Text, Group, Stack, Card, Paper } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shared/PageHeader";
 import { EmptyState } from "../../components/shared/EmptyState";
 import { SkillBadge } from "../../components/shared/SkillBadge";
 import { useQuery } from "../../hooks/useApi";
 import { listResumes, getResume } from "../../api/resumes";
-import type { ResumeDetail, ParsedResume } from "../../api/types";
+import type { ParsedResume } from "../../api/types";
 
 function diffColor(aVal: string | number | null | undefined, bVal: string | number | null | undefined, higherIsBetter = true): string | undefined {
   if (aVal == null || bVal == null) return undefined;
   if (higherIsBetter) {
-    return aVal > bVal ? "green" : aVal < bVal ? "red" : undefined;
+    return aVal > bVal ? "cyan" : aVal < bVal ? "red" : undefined;
   }
-  return aVal < bVal ? "green" : aVal > bVal ? "red" : undefined;
+  return aVal < bVal ? "cyan" : aVal > bVal ? "red" : undefined;
 }
 
 export function ComparisonPage() {
@@ -53,27 +53,31 @@ export function ComparisonPage() {
     <>
       <PageHeader title={t("comparison.title")} subtitle={t("comparison.subtitle")} />
 
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md" mb="lg">
-        <Select
-          data={resumeOptions}
-          value={candidateA}
-          onChange={handleSelectA}
-          placeholder={t("comparison.select_a")}
-          searchable
-          clearable
-        />
-        <Select
-          data={resumeOptions}
-          value={candidateB}
-          onChange={handleSelectB}
-          placeholder={t("comparison.select_b")}
-          searchable
-          clearable
-        />
-      </SimpleGrid>
+      <Paper withBorder radius="lg" p="lg" mb="lg">
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+          <Select
+            data={resumeOptions}
+            value={candidateA}
+            onChange={handleSelectA}
+            placeholder={t("comparison.select_a")}
+            searchable
+            clearable
+            size="md"
+          />
+          <Select
+            data={resumeOptions}
+            value={candidateB}
+            onChange={handleSelectB}
+            placeholder={t("comparison.select_b")}
+            searchable
+            clearable
+            size="md"
+          />
+        </SimpleGrid>
+      </Paper>
 
       {detailA && detailB ? (
-        <Card withBorder padding="lg" radius="md">
+        <Card withBorder padding="lg" radius="lg">
           <Table striped highlightOnHover>
             <Table.Thead>
               <Table.Tr>
@@ -84,7 +88,7 @@ export function ComparisonPage() {
             </Table.Thead>
             <Table.Tbody>
               <Table.Tr>
-                <Table.Td fw={600}>{t("comparison.current_position")}</Table.Td>
+                <Table.Td fw={700}>{t("comparison.current_position")}</Table.Td>
                 <Table.Td c={diffColor(detailA.seniority_level, detailB.seniority_level, false)}>
                   {detailA.most_recent_title}
                 </Table.Td>
@@ -93,7 +97,7 @@ export function ComparisonPage() {
                 </Table.Td>
               </Table.Tr>
               <Table.Tr>
-                <Table.Td fw={600}>{t("comparison.experience_years")}</Table.Td>
+                <Table.Td fw={700}>{t("comparison.experience_years")}</Table.Td>
                 <Table.Td c={diffColor(detailA.total_years_experience, detailB.total_years_experience)}>
                   {detailA.total_years_experience ?? "-"} {t("resume.years_short")}
                 </Table.Td>
@@ -102,12 +106,12 @@ export function ComparisonPage() {
                 </Table.Td>
               </Table.Tr>
               <Table.Tr>
-                <Table.Td fw={600}>{t("resume.seniority")}</Table.Td>
+                <Table.Td fw={700}>{t("resume.seniority")}</Table.Td>
                 <Table.Td>{detailA.seniority_level || "-"}</Table.Td>
                 <Table.Td>{detailB.seniority_level || "-"}</Table.Td>
               </Table.Tr>
               <Table.Tr>
-                <Table.Td fw={600}>{t("comparison.education_level")}</Table.Td>
+                <Table.Td fw={700}>{t("comparison.education_level")}</Table.Td>
                 <Table.Td>
                   {detailA.education?.[0] ? `${detailA.education[0].degree} - ${detailA.education[0].school}` : "-"}
                 </Table.Td>
@@ -116,26 +120,26 @@ export function ComparisonPage() {
                 </Table.Td>
               </Table.Tr>
               <Table.Tr>
-                <Table.Td fw={600}>{t("comparison.skill_match")}</Table.Td>
+                <Table.Td fw={700}>{t("comparison.skill_match")}</Table.Td>
                 <Table.Td>
-                  <Group gap={4}>
+                  <Group gap={6}>
                     {detailA.skills.map((s) => (
                       <SkillBadge key={s.name} name={s.name} years={s.years} />
                     ))}
-                    {detailA.skills.length === 0 && <Text size="sm" c="dimmed">-</Text>}
+                    {detailA.skills.length === 0 && <Text size="md" c="gray.5">-</Text>}
                   </Group>
                 </Table.Td>
                 <Table.Td>
-                  <Group gap={4}>
+                  <Group gap={6}>
                     {detailB.skills.map((s) => (
                       <SkillBadge key={s.name} name={s.name} years={s.years} />
                     ))}
-                    {detailB.skills.length === 0 && <Text size="sm" c="dimmed">-</Text>}
+                    {detailB.skills.length === 0 && <Text size="md" c="gray.5">-</Text>}
                   </Group>
                 </Table.Td>
               </Table.Tr>
               <Table.Tr>
-                <Table.Td fw={600}>{t("resume.languages")}</Table.Td>
+                <Table.Td fw={700}>{t("resume.languages")}</Table.Td>
                 <Table.Td>{detailA.languages?.join(", ") || "-"}</Table.Td>
                 <Table.Td>{detailB.languages?.join(", ") || "-"}</Table.Td>
               </Table.Tr>
@@ -143,7 +147,10 @@ export function ComparisonPage() {
           </Table>
         </Card>
       ) : (
-        <EmptyState title={t("comparison.select_both")} />
+        <EmptyState
+          title={t("comparison.select_both")}
+          description={t("comparison.subtitle")}
+        />
       )}
     </>
   );

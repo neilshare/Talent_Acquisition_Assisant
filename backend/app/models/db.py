@@ -97,6 +97,7 @@ class JobDescription(Base):
 
     chunks = relationship("JDChunk", back_populates="jd", cascade="all, delete-orphan")
     historical_hires = relationship("HistoricalHire", back_populates="jd", cascade="all, delete-orphan")
+    candidate_outcomes = relationship("CandidateOutcome", back_populates="jd", cascade="all, delete-orphan")
 
 
 class JDChunk(Base):
@@ -133,6 +134,31 @@ class HistoricalHire(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     jd = relationship("JobDescription", back_populates="historical_hires")
+    resume = relationship("Resume")
+
+
+class CandidateOutcome(Base):
+    __tablename__ = "candidate_outcomes"
+    __table_args__ = (
+        CheckConstraint(
+            "outcome IN ('hired', 'rejected', 'shortlisted', 'interviewed', 'withdrawn')",
+            name="ck_candidate_outcomes_outcome",
+        ),
+        UniqueConstraint("jd_id", "resume_id", name="uq_candidate_outcomes_jd_resume"),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=gen_uuid)
+    jd_id = Column(UUID(as_uuid=True), ForeignKey("jds.id", ondelete="CASCADE"), nullable=False, index=True)
+    resume_id = Column(UUID(as_uuid=True), ForeignKey("resumes.id", ondelete="CASCADE"), nullable=False, index=True)
+    outcome = Column(String(30), nullable=False, index=True)
+    reason = Column(String(500), nullable=True)
+    decision_notes = Column(Text, nullable=True)
+    decision_date = Column(Date, nullable=True)
+    source = Column(String(100), default="manual", nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    jd = relationship("JobDescription", back_populates="candidate_outcomes")
     resume = relationship("Resume")
 
 

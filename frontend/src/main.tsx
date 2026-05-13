@@ -6,6 +6,7 @@ import { Notifications } from "@mantine/notifications";
 import App from "./App";
 import { mantineTheme } from "./theme";
 import "./i18n";
+import "./theme/global.css";
 import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
 

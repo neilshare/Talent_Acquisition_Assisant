@@ -1,4 +1,4 @@
-import { Tabs, Text, Badge } from "@mantine/core";
+import { Tabs, Text, Badge, Paper } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shared/PageHeader";
 import { DataTable, type Column } from "../../components/shared/DataTable";
@@ -42,13 +42,13 @@ function MatchHistoryTab() {
     {
       key: "created_at",
       header: t("history.match_time"),
-      render: (row) => <Text size="sm">{new Date(row.created_at).toLocaleDateString()}</Text>,
+      render: (row) => <Text size="md">{new Date(row.created_at).toLocaleDateString()}</Text>,
     },
     {
       key: "ranked_candidates",
       header: t("history.candidate_rank"),
       render: (row) => (
-        <Text size="sm">
+        <Text size="md">
           {row.ranked_candidates.length > 0
             ? `Top: ${row.ranked_candidates[0]?.resume_id?.slice(0, 8)}...`
             : "-"}
@@ -58,13 +58,15 @@ function MatchHistoryTab() {
   ];
 
   return (
-    <DataTable
-      columns={columns}
-      data={matches || []}
-      loading={loading}
-      rowKey={(r) => r.match_id}
-      emptyState={<EmptyState title={t("history.no_matches")} />}
-    />
+    <Paper withBorder radius="lg" p="lg">
+      <DataTable
+        columns={columns}
+        data={matches || []}
+        loading={loading}
+        rowKey={(r) => r.match_id}
+        emptyState={<EmptyState title={t("history.no_matches")} />}
+      />
+    </Paper>
   );
 }
 
@@ -78,35 +80,38 @@ function HireHistoryTab() {
       key: "hire_date",
       header: t("history.hire_date"),
       render: (row) => (
-        <Text size="sm">{row.hire_date ? new Date(row.hire_date).toLocaleDateString() : "-"}</Text>
+        <Text size="md">{row.hire_date ? new Date(row.hire_date).toLocaleDateString() : "-"}</Text>
       ),
     },
     {
       key: "performance_rating",
       header: t("history.performance"),
-      render: (row) => (
+      render: (row) =>
         row.performance_rating ? (
           <Badge
-            color={row.performance_rating === "A" ? "green" : row.performance_rating === "B" ? "blue" : "gray"}
-            variant="light"
-            size="sm"
+            color={row.performance_rating === "A" ? "cyan" : row.performance_rating === "B" ? "blue" : "gray"}
+            variant="filled"
+            size="md"
           >
             {row.performance_rating}
           </Badge>
         ) : (
-          <Text size="sm" c="dimmed">-</Text>
-        )
-      ),
+          <Text size="md" c="gray.5">
+            -
+          </Text>
+        ),
     },
   ];
 
   return (
-    <DataTable
-      columns={columns}
-      data={hires || []}
-      loading={loading}
-      rowKey={(r) => r.id}
-      emptyState={<EmptyState title={t("history.no_hires")} />}
-    />
+    <Paper withBorder radius="lg" p="lg">
+      <DataTable
+        columns={columns}
+        data={hires || []}
+        loading={loading}
+        rowKey={(r) => r.id}
+        emptyState={<EmptyState title={t("history.no_hires")} />}
+      />
+    </Paper>
   );
 }

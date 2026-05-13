@@ -1,54 +1,23 @@
 import { createTheme } from '@mantine/core';
+import { componentOverrides } from './components';
 
 export const mantineTheme = createTheme({
-  primaryColor: 'indigo',
-  primaryShade: { light: 5, dark: 3 },
-  defaultRadius: 'md',
+  primaryColor: 'cyan',
+  primaryShade: { light: 6, dark: 5 },
+  defaultRadius: 'lg',
   fontFamily:
-    '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    '"Inter", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
   headings: {
     fontFamily:
-      '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-    fontWeight: '700',
+      '"Inter", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
+    fontWeight: '800',
   },
-  components: {
-    Card: {
-      defaultProps: {
-        padding: 'lg',
-        radius: 'md',
-        shadow: 'xs',
-      },
-    },
-    Button: {
-      defaultProps: {
-        radius: 'md',
-      },
-    },
-    Modal: {
-      defaultProps: {
-        radius: 'lg',
-        size: 'lg',
-      },
-    },
-    Badge: {
-      defaultProps: {
-        radius: 'sm',
-      },
-    },
-    TextInput: {
-      defaultProps: {
-        radius: 'md',
-      },
-    },
-    Textarea: {
-      defaultProps: {
-        radius: 'md',
-      },
-    },
-    Select: {
-      defaultProps: {
-        radius: 'md',
-      },
-    },
+  fontSizes: {
+    xs: '0.8rem',
+    sm: '0.9rem',
+    md: '1rem',
+    lg: '1.1rem',
+    xl: '1.25rem',
   },
+  components: componentOverrides,
 });

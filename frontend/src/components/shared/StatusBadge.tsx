@@ -15,7 +15,7 @@ interface StatusBadgeProps {
 
 export function StatusBadge({ status, label }: StatusBadgeProps) {
   return (
-    <Badge color={STATUS_COLORS[status] || "gray"} variant="light" size="sm">
+    <Badge color={STATUS_COLORS[status] || "gray"} variant="filled" size="md">
       {label || status}
     </Badge>
   );

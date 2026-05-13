@@ -12,13 +12,13 @@ export function AppLayout() {
 
   return (
     <AppShell
-      header={{ height: 60 }}
+      header={{ height: 76 }}
       navbar={{
-        width: 240,
+        width: 284,
         breakpoint: "sm",
         collapsed: { mobile: !opened, desktop: false },
       }}
-      padding="md"
+      padding="lg"
     >
       <AppShell.Header>
         <Header

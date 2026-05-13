@@ -226,6 +226,100 @@ class SearchService:
         logger.info(f"路径② 历史标杆检索: 找到 {len(benchmarks)} 个历史标杆")
         return benchmarks[:top_k]
 
+    async def search_outcome_benchmarks(
+        self,
+        session: AsyncSession,
+        jd_embedding: list[float],
+        outcomes: list[str],
+        top_k: int = None,
+    ) -> list[dict]:
+        """Search historical candidate outcomes for similar JDs."""
+        if top_k is None:
+            top_k = settings.top_k_benchmarks
+        if not outcomes:
+            return []
+
+        embedding_str = f"[{','.join(str(x) for x in jd_embedding)}]"
+        similar_query = text("""
+            WITH best_per_jd AS (
+                SELECT DISTINCT ON (jc.jd_id)
+                    jc.jd_id,
+                    j.title AS jd_title,
+                    (1.0 - (jc.embedding <=> :embedding::vector)) AS similarity
+                FROM jd_chunks jc
+                JOIN jds j ON jc.jd_id = j.id
+                WHERE jc.embedding IS NOT NULL
+                ORDER BY jc.jd_id, similarity DESC
+            )
+            SELECT jd_id, jd_title, similarity
+            FROM best_per_jd
+            ORDER BY similarity DESC
+            LIMIT :limit
+        """)
+        result = await session.execute(
+            similar_query, {"embedding": embedding_str, "limit": top_k * 10}
+        )
+        similar_jd_rows = result.fetchall()
+        if not similar_jd_rows:
+            return []
+
+        jd_ids = [row[0] for row in similar_jd_rows]
+        similar_jd_map = {
+            str(row[0]): {"jd_title": row[1], "similarity": float(row[2])}
+            for row in similar_jd_rows
+        }
+
+        outcome_query = text("""
+            SELECT
+                co.jd_id,
+                co.resume_id,
+                co.outcome,
+                co.reason,
+                co.decision_notes,
+                j.title AS jd_title
+            FROM candidate_outcomes co
+            JOIN jds j ON co.jd_id = j.id
+            WHERE co.jd_id = ANY(:jd_ids)
+              AND co.outcome = ANY(:outcomes)
+            ORDER BY co.created_at DESC
+            LIMIT :limit
+        """)
+        result = await session.execute(
+            outcome_query, {"jd_ids": jd_ids, "outcomes": outcomes, "limit": top_k}
+        )
+        outcome_rows = result.fetchall()
+        if not outcome_rows:
+            return []
+
+        resume_ids = [row[1] for row in outcome_rows]
+        resume_query = text("""
+            SELECT r.id, r.structured_data
+            FROM resumes r
+            WHERE r.id = ANY(:resume_ids)
+        """)
+        resume_result = await session.execute(
+            resume_query, {"resume_ids": resume_ids}
+        )
+        resume_map = {str(row[0]): row[1] for row in resume_result.fetchall()}
+
+        benchmarks = []
+        for row in outcome_rows:
+            jd_id = str(row[0])
+            resume_id = str(row[1])
+            benchmarks.append({
+                "jd_id": jd_id,
+                "jd_title": row[5] or similar_jd_map.get(jd_id, {}).get("jd_title", ""),
+                "resume_id": resume_id,
+                "outcome": row[2],
+                "reason": row[3] or "",
+                "decision_notes": row[4] or "",
+                "structured_data": resume_map.get(resume_id),
+                "similarity": similar_jd_map.get(jd_id, {}).get("similarity", 0),
+            })
+
+        logger.info("Outcome benchmark search found %s examples for %s", len(benchmarks), outcomes)
+        return benchmarks[:top_k]
+
 
 def get_search_service(embedding_svc: EmbeddingService) -> SearchService:
     return SearchService(embedding_svc)

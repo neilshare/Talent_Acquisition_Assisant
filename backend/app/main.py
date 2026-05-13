@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import historical, jds, matches, resumes, stats
+from app.api.routes import historical, jds, matches, outcomes, resumes, stats
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Agent_TA - HR 人才招聘智能助手",
-    version="0.1.0",
+    version="0.1",
     lifespan=lifespan,
 )
 
@@ -46,6 +46,7 @@ app.include_router(resumes.router, prefix="/api/resumes", tags=["简历管理"])
 app.include_router(jds.router, prefix="/api/jds", tags=["JD 管理"])
 app.include_router(matches.router, prefix="/api/match", tags=["匹配引擎"])
 app.include_router(historical.router, prefix="/api/historical-hires", tags=["历史入职"])
+app.include_router(outcomes.router, prefix="/api/candidate-outcomes", tags=["历史决策"])
 app.include_router(stats.router, prefix="/api/stats", tags=["仪表盘"])
 
 

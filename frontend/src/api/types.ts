@@ -107,11 +107,18 @@ export interface CandidateMatchInfo {
   rank: number;
   resume_id: string;
   overall_score: number;
+  decision: "qualified" | "borderline" | "not_qualified";
+  decision_confidence: number;
+  must_have_pass: boolean;
   summary: string;
   matched_skills: { skill: string; evidence: string; confidence: number }[];
   missing_skills: string[];
+  deal_breakers: string[];
   strengths: string[];
   gaps: string[];
+  similar_hired_patterns: string[];
+  similar_rejected_patterns: string[];
+  risk_flags: string[];
   benchmark_comparison: string;
 }
 
@@ -121,6 +128,8 @@ export interface MatchResponse {
   jd_title: string;
   benchmark_jds: string[];
   benchmark_count: number;
+  positive_benchmark_count: number;
+  negative_benchmark_count: number;
   ranked_candidates: CandidateMatchInfo[];
   created_at: string;
 }
@@ -134,6 +143,19 @@ export interface HistoricalHire {
   resume_id: string;
   hire_date?: string;
   performance_rating?: string;
+  source?: string;
+  created_at?: string;
+}
+
+export interface CandidateOutcome {
+  id: string;
+  jd_id: string;
+  jd_title: string;
+  resume_id: string;
+  outcome: "hired" | "rejected" | "shortlisted" | "interviewed" | "withdrawn";
+  reason?: string;
+  decision_notes?: string;
+  decision_date?: string | null;
   source?: string;
   created_at?: string;
 }

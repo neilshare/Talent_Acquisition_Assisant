@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Badge, Modal, Text, Stack, Group } from "@mantine/core";
+import { Badge, Modal, Text, Stack, Group, Paper, SimpleGrid } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shared/PageHeader";
@@ -16,17 +16,14 @@ export function JDPage() {
   const { data: jds, loading, refresh } = useQuery(() => listJDs("open"));
   const [createOpen, setCreateOpen] = useState(false);
   const [detail, setDetail] = useState<JDResponse | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
 
   const openDetail = async (jd: JDResponse) => {
-    setDetailLoading(true);
     try {
       const full = await getJD(jd.id);
       setDetail(full);
     } catch {
       setDetail(jd);
     }
-    setDetailLoading(false);
   };
 
   const columns: Column<JDResponse>[] = [
@@ -35,8 +32,12 @@ export function JDPage() {
     { key: "location", header: t("jd.location") },
     {
       key: "status",
-      header: t("jd.status_open"),
-      render: () => <Badge color="green" variant="light" size="sm">{t("jd.status_open")}</Badge>,
+      header: t("jd.status_open") || "Status",
+      render: () => (
+        <Badge color="cyan" variant="filled" size="md">
+          {t("jd.status_open")}
+        </Badge>
+      ),
     },
   ];
 
@@ -44,8 +45,10 @@ export function JDPage() {
     <>
       <PageHeader
         title={t("jd.list_title")}
+        subtitle={t("jd.subtitle") || "Manage open roles and their hiring criteria."}
         actions={<GradientButton onClick={() => setCreateOpen(true)}>{t("jd.create")}</GradientButton>}
       />
+
       <DataTable
         columns={columns}
         data={jds || []}
@@ -55,6 +58,7 @@ export function JDPage() {
         emptyState={
           <EmptyState
             title={t("jd.empty")}
+            description={t("jd.empty") || "Create the first role to start matching candidates."}
             action={{ label: t("jd.create"), onClick: () => setCreateOpen(true) }}
           />
         }
@@ -66,7 +70,7 @@ export function JDPage() {
         onSuccess={() => {
           setCreateOpen(false);
           refresh();
-          notifications.show({ message: t("common.success"), color: "green" });
+          notifications.show({ message: t("common.success"), color: "cyan" });
         }}
       />
 
@@ -78,39 +82,64 @@ export function JDPage() {
       >
         {detail && (
           <Stack gap="md">
-            <Group>
-              <Text fw={600}>{detail.title}</Text>
-              <Text c="dimmed">{detail.department} · {detail.location}</Text>
-            </Group>
+            <Paper withBorder radius="lg" p="md">
+              <Group justify="space-between" align="flex-start">
+                <Stack gap={4}>
+                  <Text fw={800} size="xl" c="gray.0">
+                    {detail.title}
+                  </Text>
+                  <Text c="gray.4" size="md">
+                    {detail.department} · {detail.location}
+                  </Text>
+                </Stack>
+                <Badge color="cyan" variant="filled" size="md">
+                  {t("jd.status_open")}
+                </Badge>
+              </Group>
+            </Paper>
+
             {detail.structured_data && (
-              <>
-                <div>
-                  <Text size="sm" fw={600} mb="xs">{t("jd.required_skills")}</Text>
-                  <Group gap="xs">
-                    {detail.structured_data.required_skills.map((s) => (
-                      <Badge key={s.skill} color="red" variant="light" size="sm">
-                        {s.skill}{s.min_years ? ` (${s.min_years}y)` : ""}
-                      </Badge>
-                    ))}
-                  </Group>
-                </div>
-                <div>
-                  <Text size="sm" fw={600} mb="xs">{t("jd.preferred_skills")}</Text>
-                  <Group gap="xs">
-                    {detail.structured_data.preferred_skills.map((s) => (
-                      <Badge key={s.skill} color="blue" variant="light" size="sm">
-                        {s.skill}{s.min_years ? ` (${s.min_years}y)` : ""}
-                      </Badge>
-                    ))}
-                  </Group>
-                </div>
+              <Stack gap="md">
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                  <Paper withBorder radius="lg" p="md">
+                    <Text size="sm" c="gray.5" tt="uppercase" fw={700}>
+                      {t("jd.required_skills")}
+                    </Text>
+                    <Group gap="xs" mt="sm">
+                      {detail.structured_data.required_skills.map((s) => (
+                        <Badge key={s.skill} color="red" variant="filled" size="md">
+                          {s.skill}
+                          {s.min_years ? ` (${s.min_years}y)` : ""}
+                        </Badge>
+                      ))}
+                    </Group>
+                  </Paper>
+                  <Paper withBorder radius="lg" p="md">
+                    <Text size="sm" c="gray.5" tt="uppercase" fw={700}>
+                      {t("jd.preferred_skills")}
+                    </Text>
+                    <Group gap="xs" mt="sm">
+                      {detail.structured_data.preferred_skills.map((s) => (
+                        <Badge key={s.skill} color="cyan" variant="filled" size="md">
+                          {s.skill}
+                          {s.min_years ? ` (${s.min_years}y)` : ""}
+                        </Badge>
+                      ))}
+                    </Group>
+                  </Paper>
+                </SimpleGrid>
+
                 {detail.structured_data.min_total_years_experience != null && (
-                  <Text size="sm">{t("jd.min_experience")}: {detail.structured_data.min_total_years_experience} {t("resume.years_short")}</Text>
+                  <Text size="md" c="gray.3">
+                    {t("jd.min_experience")}: {detail.structured_data.min_total_years_experience} {t("resume.years_short")}
+                  </Text>
                 )}
                 {detail.structured_data.education_required.length > 0 && (
-                  <Text size="sm">{t("jd.education")}: {detail.structured_data.education_required.map((e) => e.degree).join(", ")}</Text>
+                  <Text size="md" c="gray.3">
+                    {t("jd.education")}: {detail.structured_data.education_required.map((e) => e.degree).join(", ")}
+                  </Text>
                 )}
-              </>
+              </Stack>
             )}
           </Stack>
         )}

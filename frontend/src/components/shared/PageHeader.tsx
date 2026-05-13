@@ -1,4 +1,4 @@
-import { Group, Title, Text, Stack } from "@mantine/core";
+import { Group, Title, Text, Stack, Paper, Box } from "@mantine/core";
 
 interface PageHeaderProps {
   title: string;
@@ -8,16 +8,41 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, subtitle, actions }: PageHeaderProps) {
   return (
-    <Group justify="space-between" align="flex-start" mb="lg">
-      <Stack gap={2}>
-        <Title order={2}>{title}</Title>
-        {subtitle && (
-          <Text c="dimmed" size="sm">
-            {subtitle}
+    <Paper
+      withBorder
+      radius="lg"
+      p="xl"
+      mb="lg"
+      style={{
+        position: "relative",
+        overflow: "hidden",
+        background: "rgba(14, 20, 32, 0.88)",
+      }}
+    >
+      <Box
+        style={{
+          position: "absolute",
+          inset: 0,
+          background: "rgba(34, 211, 238, 0.04)",
+          pointerEvents: "none",
+        }}
+      />
+      <Group justify="space-between" align="flex-start" style={{ position: "relative" }} wrap="wrap">
+        <Stack gap={8} maw={820}>
+          <Text size="md" tt="uppercase" fw={700} c="cyan.4" style={{ letterSpacing: "0.12em" }}>
+            Recruitment intelligence
           </Text>
-        )}
-      </Stack>
-      {actions && <Group>{actions}</Group>}
-    </Group>
+          <Title order={1} c="gray.0">
+            {title}
+          </Title>
+          {subtitle && (
+            <Text c="gray.4" size="md" lh={1.75}>
+              {subtitle}
+            </Text>
+          )}
+        </Stack>
+        {actions && <Group>{actions}</Group>}
+      </Group>
+    </Paper>
   );
 }

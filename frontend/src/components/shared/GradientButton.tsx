@@ -24,17 +24,28 @@ export function GradientButton({
 }: GradientButtonProps) {
   return (
     <Button
-      variant={variant}
+      variant={variant === "outline" ? "outline" : "filled"}
+      color="cyan"
       size={size as "xs" | "sm" | "md" | "lg" | "xl"}
       loading={loading}
       disabled={disabled}
       onClick={onClick}
       fullWidth={fullWidth}
       type={type}
+      styles={{
+        root: {
+          boxShadow: variant === "outline" ? undefined : "0 10px 24px rgba(34, 211, 238, 0.18)",
+          borderWidth: 1,
+        },
+      }}
       style={
         variant === "outline"
-          ? { borderColor: "#4263EB", color: "#4263EB" }
-          : { background: "linear-gradient(135deg, #4263EB, #7048E8)", color: "#fff" }
+          ? {
+              borderColor: "var(--mantine-color-cyan-6)",
+              color: "var(--mantine-color-cyan-4)",
+              background: "transparent",
+            }
+          : undefined
       }
     >
       {children}

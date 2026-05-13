@@ -1,4 +1,4 @@
-import { Group, Title, ActionIcon, SegmentedControl, Burger, Tooltip } from "@mantine/core";
+import { Badge, Group, Stack, Text, ActionIcon, SegmentedControl, Burger, Tooltip, Box } from "@mantine/core";
 import { IconSun, IconMoon, IconSearch } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 
@@ -24,21 +24,43 @@ export function Header({
   const { t } = useTranslation();
 
   return (
-    <Group h="100%" px="md" justify="space-between">
-      <Group>
-        <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
-        <IconSearch size={26} stroke={1.8} color="var(--mantine-color-indigo-6)" />
-        <Title order={4} visibleFrom="sm">
-          {t("app.title")}
-        </Title>
-        <Title order={5} hiddenFrom="sm">
-          Agent_TA
-        </Title>
+    <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+      <Group gap="sm" wrap="nowrap">
+        <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" color="var(--mantine-color-gray-3)" />
+        <Box
+          style={{
+            width: 42,
+            height: 42,
+            borderRadius: 12,
+            display: "grid",
+            placeItems: "center",
+            background: "#12304a",
+            border: "1px solid rgba(148, 163, 184, 0.22)",
+          }}
+        >
+          <IconSearch size={22} stroke={1.9} color="#22d3ee" />
+        </Box>
+        <Stack gap={0}>
+          <Group gap={6}>
+            <Text fw={800} visibleFrom="sm" size="lg" c="gray.0">
+              {t("app.title")}
+            </Text>
+            <Badge size="sm" variant="light" color="cyan">
+              AI Recruit
+            </Badge>
+          </Group>
+          <Text size="sm" c="gray.5" visibleFrom="sm">
+            Talent analysis workspace
+          </Text>
+          <Text fw={700} hiddenFrom="sm" size="md" c="gray.0">
+            Agent_TA
+          </Text>
+        </Stack>
       </Group>
 
-      <Group gap="sm">
+      <Group gap="sm" wrap="nowrap">
         <SegmentedControl
-          size="xs"
+          size="sm"
           value={language}
           onChange={(val) => onLanguageChange(val)}
           data={[
@@ -51,6 +73,7 @@ export function Header({
             variant="subtle"
             size="md"
             onClick={() => onColorSchemeChange(colorScheme === "dark" ? "light" : "dark")}
+            color="cyan"
           >
             {colorScheme === "dark" ? <IconSun size={18} /> : <IconMoon size={18} />}
           </ActionIcon>

@@ -10,15 +10,15 @@ interface StatsCardProps {
   color: string;
 }
 
-const gradientMap: Record<string, [string, string]> = {
-  indigo: ["#4263EB", "#7048E8"],
-  grape: ["#7950F2", "#9775FA"],
-  teal: ["#0CA678", "#20C997"],
-  blue: ["#1971C2", "#339AF0"],
+const accentMap: Record<string, string> = {
+  indigo: "#3b82f6",
+  grape: "#8b5cf6",
+  teal: "#14b8a6",
+  blue: "#22d3ee",
 };
 
 export function StatsCard({ icon, value, label, trend, trendValue, color }: StatsCardProps) {
-  const gradient = gradientMap[color] || gradientMap.indigo;
+  const accent = accentMap[color] || accentMap.blue;
 
   const TrendIcon = trend === "up" ? IconTrendingUp : trend === "down" ? IconTrendingDown : IconMinus;
   const trendColor = trend === "up" ? "teal" : trend === "down" ? "red" : "gray";
@@ -26,11 +26,12 @@ export function StatsCard({ icon, value, label, trend, trendValue, color }: Stat
   return (
     <Paper
       withBorder
+      radius="lg"
       p="lg"
-      radius="md"
       style={{
         position: "relative",
         overflow: "hidden",
+        background: "rgba(14, 20, 32, 0.88)",
       }}
     >
       <Box
@@ -40,27 +41,27 @@ export function StatsCard({ icon, value, label, trend, trendValue, color }: Stat
           top: 0,
           bottom: 0,
           width: 4,
-          background: `linear-gradient(180deg, ${gradient[0]}, ${gradient[1]})`,
+          background: accent,
         }}
       />
-      <Group justify="space-between" align="flex-start" pl={4}>
-        <Stack gap={4}>
-          <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+      <Group justify="space-between" align="flex-start" pl={4} style={{ position: "relative" }}>
+        <Stack gap={8}>
+          <Text size="sm" c="gray.5" tt="uppercase" fw={700} style={{ letterSpacing: "0.08em" }}>
             {label}
           </Text>
-          <Text size="28px" fw={700} lh={1.1}>
+          <Text size="36px" fw={800} lh={1.05} c="gray.0">
             {value}
           </Text>
           {trend && trendValue && (
-            <Group gap={4}>
+            <Group gap={6}>
               <TrendIcon size={14} color={`var(--mantine-color-${trendColor}-6)`} />
-              <Text size="xs" c={`${trendColor}.6`} fw={500}>
+              <Text size="sm" c={`${trendColor}.4`} fw={600}>
                 {trendValue}
               </Text>
             </Group>
           )}
         </Stack>
-        <ThemeIcon variant="light" size="lg" color={color} radius="md">
+        <ThemeIcon variant="filled" color={color} size="lg" radius="md">
           {icon}
         </ThemeIcon>
       </Group>

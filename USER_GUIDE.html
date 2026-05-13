@@ -208,8 +208,13 @@
   </div>
   <div class="card">
     <span class="card-icon">📊</span>
-    <h4>参考历史成功案例</h4>
-    <p>系统会参考过去类似职位的成功入职者画像，帮助您判断候选人的相对优势和差距。</p>
+    <h4>参考历史成功 & 失败案例</h4>
+    <p>系统同时参考过去类似职位的成功入职者和被淘汰者的画像，帮助您做出更全面的判断。</p>
+  </div>
+  <div class="card">
+    <span class="card-icon">✅</span>
+    <h4>自动资格门控检查</h4>
+    <p>系统自动对每位候选人进行硬性要求检查（必备技能、经验年限、语言能力），不满足条件时自动降低评分上限。</p>
   </div>
   <div class="card">
     <span class="card-icon">🔒</span>
@@ -365,6 +370,38 @@
 <div class="alert alert-tip">
   <strong>小贴士：</strong>为了获得更准确的匹配结果，建议您尽可能多地上传简历。简历数量越多，AI 的匹配选择越丰富，也更容易找到合适的人选。
 </div>
+
+<h3>5.5 记录候选人决策</h3>
+<p>在简历详情弹窗底部，您可以为该候选人<strong>关联到具体的 JD 并记录决策结果</strong>。这是系统新增的核心功能，帮助您全面追踪每位候选人在每个职位上的进展。</p>
+
+<div class="workflow-card">
+  <ol>
+    <li>打开简历详情弹窗，滚动到底部的 <strong>"Record JD decision"</strong> 区域</li>
+    <li><strong>选择 JD</strong>：从下拉框中搜索并选择一个开放的职位</li>
+    <li><strong>选择决策结果</strong>：从以下选项中选择：
+      <ul>
+        <li><span class="badge badge-green">HIRED (已录用)</span> — 该候选人已入职此职位</li>
+        <li><span class="badge badge-red">REJECTED (已淘汰)</span> — 该候选人不适合此职位</li>
+        <li><span class="badge badge-blue">SHORTLISTED (已入围)</span> — 候选人已进入短名单</li>
+        <li><span class="badge badge-purple">INTERVIEWED (已面试)</span> — 候选人已完成面试</li>
+        <li><span class="badge badge-orange">WITHDRAWN (已退出)</span> — 候选人退出流程</li>
+      </ul>
+    </li>
+    <li>填写 <strong>决策原因</strong>（可选，但建议填写以积累有价值的数据）</li>
+    <li>点击 <strong>"Save JD decision"</strong> 保存</li>
+  </ol>
+</div>
+
+<p><strong>决策结果的作用：</strong></p>
+<ul>
+  <li>记录 <span class="badge badge-green">HIRED</span> 的候选人会成为<strong>正面标杆</strong>，未来匹配类似职位时作为成功参考</li>
+  <li>记录 <span class="badge badge-red">REJECTED</span> 的候选人会成为<strong>负面标杆</strong>，帮助系统避免推荐类似背景的候选人</li>
+  <li>所有决策结果都会自动更新该简历的状态（HIRED/REJECTED 更新简历状态，其他保留为"候选"）</li>
+</ul>
+
+<div class="alert alert-info">
+  <strong>注意：</strong>每个 JD 对每位候选人只能有一个决策结果。如果需要对同一候选人重新决策，可以在"历史记录"页面中更新。
+</div>
 </section>
 
 <section id="talent-matching">
@@ -385,13 +422,19 @@
 <h3>6.2 理解匹配结果</h3>
 
 <h4>页面顶部：历史标杆参考</h4>
-<p>顶部蓝色卡片展示本次匹配参考了多少位<strong>历史成功入职者</strong>的画像数据。这些数据来自过去类似职位上的成功招聘记录，为当前匹配提供重要的参考基准。</p>
+<p>顶部蓝色卡片展示本次匹配参考了多少位<strong>历史成功入职者（正面标杆）</strong>和<strong>历史淘汰者（负面标杆）</strong>的画像数据。系统同时参考成功和失败的案例，让匹配判断更加全面。</p>
 
 <h4>候选人排名卡片</h4>
 <p>每位候选人以一张独立的评分卡片展示，按匹配度从高到低排列：</p>
 
 <ul>
   <li><strong>排名徽章</strong>（#1, #2, #3…）— 清晰的排序标识</li>
+  <li><strong>必备项状态</strong> — 明确显示该候选人是否通过了 JD 的"必备要求"检查：
+    <ul>
+      <li><span class="badge badge-green">Must-have PASS</span> — 候选人满足所有硬性要求（技能、经验、语言等）</li>
+      <li><span class="badge badge-red">Must-have FAIL</span> — 候选人不满足某些硬性要求，评分已被上限为 69 分</li>
+    </ul>
+  </li>
   <li><strong>综合评分</strong>（0-100 分的大号数字 + 彩色进度条）：
     <ul>
       <li><span class="score-high">85-100 分</span> — 非常匹配，技能/经验/行业背景全面符合</li>
@@ -400,6 +443,7 @@
       <li><span class="score-low">0-59 分</span> — 勉强匹配或不建议进入下一轮</li>
     </ul>
   </li>
+  <li><strong>决策置信度</strong> — AI 对该匹配评估的置信度百分比</li>
   <li><strong>综合评价</strong> — AI 生成的 1-2 句中文总结，快速了解候选人核心特点</li>
 </ul>
 
@@ -408,20 +452,24 @@
 <ul>
   <li><span class="badge badge-green">匹配技能</span> — 候选人与 JD 要求匹配的技能，每项技能附带简历中的具体证据文本</li>
   <li><span class="badge badge-red">缺失技能</span> — JD 要求但候选人简历中未体现的技能</li>
+  <li><span class="badge badge-red">不满足的要求 (Deal Breakers)</span> — 导致"必备项未通过"的具体原因，如缺失的关键技能、经验不足等</li>
   <li><strong>优势</strong> — 候选人相比 JD 要求和历史标杆的突出之处</li>
   <li><strong>差距</strong> — 候选人需要补足的方向</li>
   <li><strong>历史标杆对比</strong> — 与类似职位成功入职者画像的横向对比分析</li>
+  <li><strong>历史模式参考</strong> — 系统发现该候选人的特征与之前 hired/rejected 案例的相似模式</li>
+  <li><span class="badge badge-orange">风险标识 (Risk Flags)</span> — 系统识别出的潜在风险点，如频繁跳槽、技能广度不足等</li>
 </ul>
 
 <details class="accordion">
   <summary>想了解匹配原理？点击展开</summary>
   <div class="accordion-body">
-    <p>Agent_TA 的匹配引擎采用<strong>双路 RAG（检索增强生成）</strong>技术，整个过程分为两条路径并行执行：</p>
+    <p>Agent_TA 的匹配引擎采用<strong>双路 RAG（检索增强生成）</strong>技术配合<strong>资格门控</strong>机制，整个过程分为以下步骤：</p>
     <ul>
       <li><strong>路径① 候选人检索</strong>：同时使用语义相似度（理解意思）和关键词匹配（精确查找），从简历库中找出与 JD 最相关的候选人</li>
-      <li><strong>路径② 历史标杆检索</strong>：在历史 JD 中查找与当前职位最相似的，找到这些职位上成功入职的候选人作为参考基准</li>
+      <li><strong>路径② 历史标杆检索</strong>：在历史 JD 中查找与当前职位最相似的，分别获取已录用（正面标杆）和已淘汰（负面标杆）的候选人作为参考</li>
+      <li><strong>资格门控检查</strong>：对每位候选人执行硬性要求检查（必备技能、最低经验、语言要求、证书要求），不通过者分数上限锁定为 69</li>
     </ul>
-    <p>两条路径的结果合并后，由 DeepSeek AI 进行综合评分和详细分析，生成最终的匹配结果。</p>
+    <p>三步结果合并后，由 DeepSeek AI 进行综合评分和详细分析，生成最终的匹配结果。</p>
     <div class="diagram-container">
       <img src="tools/diagrams/02_rag_pipeline.png" alt="双路 RAG 匹配管线">
       <p class="diagram-caption">图 1: Agent_TA 双路 RAG 智能匹配流程</p>
@@ -455,6 +503,15 @@
   <li>入职时间</li>
   <li>绩效评级（可选）</li>
 </ul>
+
+<h3>7.3 决策结果管理（新增）</h3>
+<p>系统新增了<strong>候选人决策结果</strong>功能，您可以在简历详情弹窗中为每位候选人记录针对特定 JD 的决策结果：</p>
+<ul>
+  <li><strong>已录用 (HIRED)</strong> — 创建正面标杆，用于未来匹配参考</li>
+  <li><strong>已淘汰 (REJECTED)</strong> — 创建负面标杆，帮助系统避免推荐类似候选人</li>
+  <li><strong>已入围 (SHORTLISTED)</strong>、<strong>已面试 (INTERVIEWED)</strong>、<strong>已退出 (WITHDRAWN)</strong> — 记录招聘流程进展</li>
+</ul>
+<p>这些决策结果可通过 <strong>/api/candidate-outcomes</strong> API 进行增删改查，详情请联系 IT 运维人员。</p>
 
 <h3>7.3 良性循环：越用越聪明</h3>
 <p>每一次您将候选人标记为"已入职"，系统都会将该记录纳入<strong>历史标杆数据库</strong>。当未来有类似的职位进行匹配时，系统会自动参考这些成功案例。也就是说：</p>
@@ -524,8 +581,8 @@
     <p>简历池越大，匹配的选择越多。建议将公司人才库中的所有简历一次性导入系统。</p>
   </div>
   <div class="card">
-    <h4>✅ 务必记录入职</h4>
-    <p>每次成功招聘都标记为"已入职"，系统会积累历史标杆数据，后续匹配越来越精准。</p>
+    <h4>✅ 务必记录决策结果</h4>
+    <p>每次做出招聘决策（无论是录用还是淘汰）都记录下来。录用者成为正面标杆，淘汰者成为负面标杆，双向提升匹配质量。</p>
   </div>
   <div class="card">
     <h4>🔍 查看匹配证据</h4>
@@ -540,8 +597,8 @@
     <p>对于分数接近的前几名候选人，使用"简历对比"功能进行详细的并排比较。</p>
   </div>
   <div class="card">
-    <h4>📋 善用状态筛选</h4>
-    <p>使用简历状态（候选/已入职/已淘汰）来管理招聘管道，清晰掌握每个候选人的进展。</p>
+    <h4>📋 善用决策记录</h4>
+    <p>对于每位候选人，在简历详情中为其关联 JD 并记录决策结果（已录用/已淘汰/已入围/已面试/已退出），帮助系统积累更丰富的标杆数据。</p>
   </div>
 </div>
 </section>
@@ -586,7 +643,12 @@
   </div>
 
   <div class="card">
-    <h4>Q: 匹配需要多长时间？</h4>
+    <h4>Q: "Must-have FAIL" 是什么意思？</h4>
+    <p>表示该候选人不满足职位的某些硬性要求，如必备技能缺失、工作经验不足、语言或证书不达标等。系统会自动将评分上限锁定为 69 分，并在"不满足的要求"面板中列出具体原因。</p>
+  </div>
+
+  <div class="card">
+    <h4>Q: 已录用和已淘汰的记录有什么用？</h4>
     <p>通常情况下，匹配过程需要 <strong>10-30 秒</strong>。时间长短取决于简历数量、JD 文本长度和系统负载。如果数据库中有大量简历，可能需要稍长时间。</p>
   </div>
 </div>

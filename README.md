@@ -45,7 +45,9 @@
          1. Parse JD → vector chunks           / 解析 JD → 向量块
          2. Parse resumes → vector chunks      / 解析简历 → 向量块
          3. Rank Fusion (vector + BM25) → top N / 混合检索 → Top N
-         4. LLM ranks top K → validated output / LLM 排序 → 校验输出
+         4. Qualification gates (must-have check) / 资格门控（必备项检查）
+         5. Search benchmarks (hired + rejected) / 搜索标杆（已录用 + 已淘汰）
+         6. LLM ranks top K + gate constraints → validated output / LLM 排序 + 门控约束 → 校验输出
 ```
 
 ---
@@ -232,6 +234,15 @@ Open / 打开 **http://localhost:3000**
 | `GET` | `/` | — | List all historical hires (paginated) / 历史入职列表 |
 | `DELETE` | `/{id}` | Required | Delete record (restores status if no remaining hires) / 删除 |
 
+### Candidate Outcomes / 候选人结果 (`/api/candidate-outcomes`)
+
+| Method | Path | Auth | Description / 描述 |
+|--------|------|------|-------------------|
+| `POST` | `/` | Required | Create outcome (hired/rejected/shortlisted/interviewed/withdrawn) / 创建结果 |
+| `GET` | `/` | — | List outcomes (filter by jd_id, resume_id, outcome) / 列出结果 |
+| `PATCH` | `/{id}` | Required | Update outcome (syncs resume status) / 更新结果 |
+| `DELETE` | `/{id}` | Required | Delete outcome (restores resume status) / 删除结果 |
+
 ### System / 系统
 
 | Method | Path | Description / 描述 |
@@ -264,6 +275,17 @@ Open / 打开 **http://localhost:3000**
 - **LLM ranking validation**: resume ID verification, score clamping 0-100, re-ranking, duplicate removal, missing candidate fallback / LLM 排序校验
 - **Token budget control**: `LLM_RANK_TOP_K` limits candidates sent to LLM (default 15) / Token 预算控制
 - **Prompt injection mitigation**: instruction hierarchy separates trusted system prompt from untrusted data / 提示注入缓解
+
+### Qualification Gates / 资格门控
+- **Deterministic must-have check** before LLM ranking: skills, minimum experience, language, certifications / 在 LLM 排名前执行确定性必备项检查
+- Failed gates apply `score_cap=69` (can't exceed "basic match") and force `must_have_pass=false` / 门控失败时应用分数上限 69，标记为"未通过必备项"
+- LLM instruction hierarchy enforces gate results over model output / 提示词指令层级确保门控结果优先于模型输出
+
+### Candidate Outcome Tracking / 候选人结果跟踪
+- Record per (JD, Resume) decisions: `hired`, `rejected`, `shortlisted`, `interviewed`, `withdrawn` / 记录每对 JD-简历的决策结果
+- Outcomes sync resume status automatically (hired/rejected ↔ candidate) / 结果自动同步简历状态
+- Positive benchmarks (hired) + Negative benchmarks (rejected) both used in matching / 正面标杆（已录用）和负面标杆（已淘汰）均参与匹配
+- Full CRUD via `/api/candidate-outcomes` / 通过 API 完整 CRUD
 
 ### Dashboard / 仪表盘
 - Aggregate stats: total JDs, resumes, matches, hire rate / 聚合统计
@@ -324,6 +346,7 @@ Open / 打开 **http://localhost:3000**
 | `jds` | Job descriptions + structured data | `status` CHECK, index |
 | `jd_chunks` | Chunked JD text + 1024-dim embeddings | `jd_id` FK CASCADE, HNSW (cosine), GIN (fulltext) |
 | `historical_hires` | Successful placements (benchmarks) | `jd_id` FK CASCADE, `resume_id` FK CASCADE, UNIQUE(jd_id, resume_id) |
+| `candidate_outcomes` | Per (JD,Resume) decisions | `jd_id`+`resume_id` UNIQUE, outcome CHECK (hired/rejected/shortlisted/interviewed/withdrawn), indexes on jd_id, resume_id, outcome |
 | `match_results` | Cached match outputs | `jd_id` FK CASCADE, index |
 
 Extensions / 扩展: `vector` (pgvector), `pg_trgm` (trigram search)
@@ -388,10 +411,10 @@ npx tsc --noEmit
    a. Build JD embedding from enriched query text / 构建 JD 向量
    b. Separate vector & BM25 retrieval → Rank Fusion scoring / 分别检索后融合
    c. Top N candidates (configurable, default 50) / 前 N 名候选人
-   d. Search similar historical JDs (subquery-corrected ordering) / 搜索相似历史 JD
-   e. Batch-lookup benchmark resumes (single query, no N+1) / 批量查询标杆
-   f. Send top K to DeepSeek (configurable, default 15) / 发给 LLM 排名
-   g. Validate output: ID check, score clamp, re-rank, dedup / 校验输出
+   d. Run qualification gates on each candidate (must-have skills, experience, language, certs) → score_cap, must_have_pass / 对每位候选人执行资格门控检查
+   e. Search similar historical JDs → positive benchmarks (hired) + negative benchmarks (rejected) / 搜索相似历史 JD → 正面标杆 + 负面标杆
+   f. Send top K to DeepSeek with gate results + dual benchmark context / 发送给 LLM 排名，附带门控结果 + 双标杆上下文
+   g. Validate output: apply score_cap, enforce must_have_pass, inject deal_breakers, re-rank, dedup / 校验输出：应用分数上限、强制门控、注入失败项、重排、去重
    h. Results cached in match_results table / 结果缓存
 ```
 

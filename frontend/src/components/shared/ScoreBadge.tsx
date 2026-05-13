@@ -15,21 +15,21 @@ interface ScoreBadgeProps {
 
 export function ScoreBadge({ score, showProgress = true, size = "md" }: ScoreBadgeProps) {
   const color = scoreColor(score);
-  const fontSize = size === "lg" ? "2rem" : size === "md" ? "1.5rem" : "1.1rem";
+  const fontSize = size === "lg" ? "2.1rem" : size === "md" ? "1.6rem" : "1.2rem";
 
   return (
     <div>
       <Text
         c={color}
         fw={700}
-        style={{ fontSize, lineHeight: 1.2 }}
+        style={{ fontSize, lineHeight: 1.15 }}
       >
         {Math.round(score)}
-        <Text component="span" c="dimmed" size="sm" fw={400}>
+        <Text component="span" c="gray.5" size="md" fw={500}>
           /100
         </Text>
       </Text>
-      {showProgress && <Progress value={score} color={color} size="sm" mt={4} />}
+      {showProgress && <Progress value={score} color={color} size="sm" mt={6} />}
     </div>
   );
 }

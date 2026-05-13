@@ -1,4 +1,4 @@
-import { NavLink, Text, Divider } from "@mantine/core";
+import { NavLink, Text, Divider, Stack, Paper, Group, ThemeIcon } from "@mantine/core";
 import { Link, useLocation } from "react-router-dom";
 import {
   IconLayoutDashboard,
@@ -8,6 +8,7 @@ import {
   IconArrowsLeftRight,
   IconHistory,
   IconSettings,
+  IconSparkles,
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 
@@ -47,28 +48,45 @@ export function Sidebar() {
   ];
 
   return (
-    <>
-      {sections.map((section, si) => (
-        <div key={section.label}>
-          {si > 0 && <Divider my="xs" />}
-          <Text size="xs" fw={600} c="dimmed" tt="uppercase" px="sm" py={4} mt={si > 0 ? 4 : 0}>
-            {section.label}
-          </Text>
-          {section.items.map((item) => (
-            <NavLink
-              key={item.to}
-              component={Link}
-              to={item.to}
-              label={item.label}
-              leftSection={item.icon}
-              active={item.to === "/" ? pathname === "/" : pathname.startsWith(item.to)}
-              variant="light"
-              color="indigo"
-              style={{ borderRadius: "var(--mantine-radius-sm)" }}
-            />
-          ))}
-        </div>
-      ))}
-    </>
+    <Stack gap="md" h="100%">
+      <Paper radius="lg" p="md" withBorder>
+        <Group gap="sm" align="flex-start">
+          <ThemeIcon size="lg" radius="md" color="cyan" variant="filled">
+            <IconSparkles size={18} />
+          </ThemeIcon>
+          <Stack gap={2}>
+            <Text fw={700} size="md" c="gray.0">
+              Agent_TA
+            </Text>
+            <Text size="sm" c="gray.5">
+              Pipeline for hiring insights
+            </Text>
+          </Stack>
+        </Group>
+      </Paper>
+
+      <Stack gap="xs" style={{ flex: 1 }}>
+        {sections.map((section, si) => (
+          <div key={section.label}>
+            {si > 0 && <Divider my="xs" color="dark.4" />}
+            <Text size="sm" fw={700} c="gray.5" tt="uppercase" px="sm" py={4} mt={si > 0 ? 4 : 0}>
+              {section.label}
+            </Text>
+            {section.items.map((item) => (
+              <NavLink
+                key={item.to}
+                component={Link}
+                to={item.to}
+                label={item.label}
+                leftSection={item.icon}
+                active={item.to === "/" ? pathname === "/" : pathname.startsWith(item.to)}
+                variant="light"
+                color="cyan"
+              />
+            ))}
+          </div>
+        ))}
+      </Stack>
+    </Stack>
   );
 }

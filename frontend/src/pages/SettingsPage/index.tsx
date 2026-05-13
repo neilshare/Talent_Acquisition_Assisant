@@ -1,4 +1,4 @@
-import { Card, Stack, Text, SegmentedControl, Badge, Group } from "@mantine/core";
+import { Card, Stack, Text, SegmentedControl, Badge, Group, Paper } from "@mantine/core";
 import { useMantineColorScheme } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shared/PageHeader";
@@ -17,11 +17,16 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title={t("settings.title")} subtitle={t("settings.subtitle")} />
+      <PageHeader
+        title={t("settings.title")}
+        subtitle={t("settings.subtitle")}
+      />
 
       <Stack gap="lg">
-        <Card withBorder shadow="sm" radius="md" padding="lg">
-          <Text fw={600} mb="md">{t("settings.theme_settings")}</Text>
+        <Paper withBorder radius="lg" p="lg">
+          <Text fw={800} size="md" mb="md" c="gray.0">
+            {t("settings.theme_settings")}
+          </Text>
           <SegmentedControl
             value={colorScheme}
             onChange={(v) => setColorScheme(v as "light" | "dark" | "auto")}
@@ -30,24 +35,35 @@ export function SettingsPage() {
               { value: "dark", label: t("settings.theme_dark") },
               { value: "auto", label: t("settings.theme_auto") },
             ]}
+            size="md"
           />
-        </Card>
+        </Paper>
 
-        <Card withBorder shadow="sm" radius="md" padding="lg">
-          <Text fw={600} mb="md">系统状态</Text>
-          <Group>
-            <Text size="sm" c="dimmed">API 服务:</Text>
+        <Card withBorder shadow="sm" radius="lg" padding="lg">
+          <Text fw={800} size="md" mb="md" c="gray.0">
+            System status
+          </Text>
+          <Group align="center" mb="sm">
+            <Text size="md" c="gray.4">
+              API service:
+            </Text>
             {loading ? (
-              <Badge variant="light" color="gray">检测中...</Badge>
+              <Badge variant="filled" color="gray" size="md">
+                Checking...
+              </Badge>
             ) : error ? (
-              <Badge variant="light" color="red">离线</Badge>
+              <Badge variant="filled" color="red" size="md">
+                Offline
+              </Badge>
             ) : (
-              <Badge variant="light" color="green">在线</Badge>
+              <Badge variant="filled" color="cyan" size="md">
+                Online
+              </Badge>
             )}
           </Group>
           {health && (
-            <Text size="xs" c="dimmed" mt="xs">
-              服务: {health.service} — 状态: {health.status}
+            <Text size="md" c="gray.4">
+              Service: {health.service} · Status: {health.status}
             </Text>
           )}
         </Card>

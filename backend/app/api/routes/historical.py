@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_session
 from app.middleware.auth import require_auth
-from app.models.db import HistoricalHire, JobDescription, Resume
+from app.models.db import CandidateOutcome, HistoricalHire, JobDescription, Resume
 from app.models.schemas import HistoricalHireCreate, HistoricalHireResponse
 
 router = APIRouter()
@@ -47,8 +47,18 @@ async def create_historical_hire(
         source=req.source,
     )
     session.add(hh)
+    session.add(CandidateOutcome(
+        jd_id=req.jd_id,
+        resume_id=req.resume_id,
+        outcome="hired",
+        reason=req.performance_rating,
+        decision_date=req.hire_date,
+        source=req.source,
+    ))
 
     # 更新简历状态为已入职
+    resume.status = "hired"
+
     resume.status = "hired"
 
     try:
@@ -116,8 +126,18 @@ async def delete_historical_hire(
         raise HTTPException(404, "历史入职记录不存在")
 
     resume_id = hh.resume_id
+    jd_id = hh.jd_id
 
     await session.delete(hh)
+    outcome_result = await session.execute(
+        select(CandidateOutcome)
+        .where(CandidateOutcome.jd_id == jd_id)
+        .where(CandidateOutcome.resume_id == resume_id)
+        .where(CandidateOutcome.outcome == "hired")
+    )
+    outcome = outcome_result.scalar_one_or_none()
+    if outcome:
+        await session.delete(outcome)
     await session.flush()
 
     # 检查该简历是否还有其他历史入职记录

@@ -57,7 +57,7 @@ export function DataTable<T>({
           >
             {columns.map((col) => (
               <Table.Td key={col.key}>
-                {col.render ? col.render(row, i) : <Text size="sm">{(row as Record<string, unknown>)[col.key] as ReactNode}</Text>}
+                {col.render ? col.render(row, i) : <Text size="md">{(row as Record<string, unknown>)[col.key] as ReactNode}</Text>}
               </Table.Td>
             ))}
           </Table.Tr>

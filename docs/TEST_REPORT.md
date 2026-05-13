@@ -1,6 +1,6 @@
 # Agent_TA Test Report
 
-Test date: 2026-05-13  
+Test date: 2026-05-14  
 Environment: Windows PowerShell, workspace `D:\GitHub\Agent_TA`
 
 ## Commands Run
@@ -8,9 +8,12 @@ Environment: Windows PowerShell, workspace `D:\GitHub\Agent_TA`
 | Area | Command | Result | Notes |
 | --- | --- | --- | --- |
 | Frontend build/typecheck | `npm run build` in `frontend` | Passed | `tsc && vite build` completed. Vite warned that one JS chunk is larger than 500 kB after minification. |
-| Backend syntax check | `python -m compileall backend\app backend\alembic tools` | Passed | All Python modules compiled successfully. |
-| Frontend dependency audit | `npm audit --audit-level=moderate` in `frontend` | Passed | Reported `found 0 vulnerabilities`. |
-| Docker Compose config | `docker compose config` | Not run | Failed because `docker` is not installed or not on `PATH` in this shell. |
+| Backend syntax check | `python -m compileall -q backend\app` | Passed | Backend application modules compiled successfully. |
+| Alembic syntax check | `python -m compileall -q backend\alembic` | Passed | Migration modules compiled successfully, including `0002_candidate_outcomes.py`. |
+| Pydantic schema smoke check | Imported `CandidateMatchInfo` and `CandidateOutcomeCreate` | Passed | Confirmed new fields are present. |
+| Static wiring check | `rg` for `candidate_outcomes`, `search_outcome_benchmarks`, `decision_confidence`, benchmark counts | Passed | Backend and frontend references are present. |
+| FastAPI app import | `from app.main import app` | Blocked | Local Python environment is missing `sqlalchemy`; runtime import could not be completed in this shell. |
+| Docker Compose config | `docker compose config` | Not run | Docker/Postgres integration was not available in this environment. |
 
 ## Detailed Results
 
@@ -22,40 +25,62 @@ Important output:
 
 - TypeScript compilation completed.
 - Vite production build completed.
-- Generated bundle sizes included a JS chunk around 531 kB minified / 165 kB gzip.
+- Generated bundle sizes included a JS chunk around 536 kB minified / 167 kB gzip.
 - Warning: chunk larger than 500 kB; consider route-level code splitting or manual chunks later.
 
 ### Backend Compile Check
 
-`python -m compileall backend\app backend\alembic tools` completed with exit code 0.
+`python -m compileall -q backend\app` and `python -m compileall -q backend\alembic` completed with exit code 0.
 
 This confirms syntax-level validity only. It does not validate runtime imports for uninstalled dependencies, database connectivity, model loading, or external API calls.
 
-### Dependency Audit
+### Schema and Static Wiring
 
-`npm audit --audit-level=moderate` completed with exit code 0 and reported no vulnerabilities.
+The schema smoke check confirmed that the new match and outcome fields exist:
+
+- `decision`
+- `decision_confidence`
+- `must_have_pass`
+- `deal_breakers`
+- `similar_hired_patterns`
+- `similar_rejected_patterns`
+- `risk_flags`
+- `CandidateOutcomeCreate`
+
+Static search confirmed the new flow is wired through:
+
+- `candidate_outcomes` model and migration.
+- `/api/candidate-outcomes` route.
+- `search_outcome_benchmarks` for positive/negative historical examples.
+- Match response benchmark counts for `HIRED` and `REJECTED`.
+- Frontend outcome API and match result display.
+
+### Runtime Import
+
+Importing `app.main` was blocked by a missing backend dependency in the local Python environment:
+
+```text
+ModuleNotFoundError: No module named 'sqlalchemy'
+```
+
+Backend runtime checks should be repeated in an environment where `backend/requirements.txt` has been installed.
 
 ### Docker/Integration
 
-`docker compose config` could not be executed:
-
-```text
-docker : The term 'docker' is not recognized as the name of a cmdlet, function, script file, or operable program.
-```
-
-Because Docker is unavailable in this environment, no container startup, database migration, pgvector index, health-check, or end-to-end API test was executed.
+Docker/Postgres integration was not executed. No container startup, database migration, pgvector index, health-check, or end-to-end API test was executed.
 
 ## Test Coverage Gaps
 
 - No backend test suite was found.
 - No frontend unit/component/e2e test suite was found.
-- No automated tests cover upload parsing, PII redaction, JD creation, matching, historical hires, or frontend API contract behavior.
+- No automated tests cover upload parsing, PII redaction, JD creation, matching, candidate outcomes, historical hires, or frontend API contract behavior.
 - LLM, embedding model loading, database migration, and Postgres/pgvector behavior were not verified in this run.
 
 ## Recommended Test Additions
 
 1. Backend route tests with FastAPI `TestClient` or `httpx.AsyncClient`, using dependency overrides for DB, DeepSeek, and embedding services.
-2. Unit tests for `parser.py`, `pii.py`, `deepseek_client._parse_json`, and chunk builders.
-3. Contract tests ensuring frontend API functions map only to implemented backend routes.
-4. Docker-based smoke test: start DB/API, run migrations, call `/api/health`, create JD, upload sample resume, run match.
-5. Frontend tests for dashboard/history behavior in production mode once real endpoints exist.
+2. Unit tests for `services/qualification.py`, `deepseek_client._parse_json`, ranking repair, `_build_jd_query_text`, and chunk builders.
+3. API tests for `/api/candidate-outcomes`, including duplicate `jd_id + resume_id`, update, delete, and status sync.
+4. Contract tests ensuring frontend API functions map only to implemented backend routes.
+5. Docker-based smoke test: start DB/API, run migrations, call `/api/health`, create JD, upload sample resumes, record `HIRED` / `REJECTED` outcomes, run match.
+6. Backtesting harness using held-out historical outcomes to measure qualified/borderline/not-qualified accuracy.
