@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent_TA — 运维部署指南</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth;font-size:16px}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;
+    color:#1a1a2e;background:#f5f6fa;line-height:1.8
+  }
+  .wrapper{display:flex;max-width:1400px;margin:0 auto}
+  .sidebar{
+    width:260px;min-width:260px;position:sticky;top:0;height:100vh;
+    overflow-y:auto;background:#1a1a2e;color:#ccc;padding:24px 20px;
+    font-size:14px;border-right:1px solid #16213e
+  }
+  .sidebar h2{color:#fff;font-size:18px;margin-bottom:16px;padding-bottom:10px;border-bottom:1px solid #3a3a5c}
+  .sidebar a{display:block;color:#a0a0c0;text-decoration:none;padding:5px 8px;border-radius:4px;transition:all .15s}
+  .sidebar a:hover,.sidebar a.active{color:#fff;background:#3a3a5c}
+  .sidebar a.sub{padding-left:20px;font-size:13px}
+  .content{flex:1;min-width:0;padding:40px 48px;background:#fff;min-height:100vh}
+  @media(max-width:900px){
+    .sidebar{display:none}
+    .content{padding:24px 16px}
+  }
+  h1{font-size:2.2em;margin-bottom:8px;color:#0f3460}
+  h2{font-size:1.6em;margin:48px 0 16px;padding-bottom:8px;border-bottom:3px solid #e94560;color:#0f3460}
+  h3{font-size:1.25em;margin:32px 0 12px;color:#16213e}
+  h4{font-size:1.05em;margin:20px 0 8px;color:#333}
+  p{margin-bottom:12px}
+  a{color:#e94560;text-decoration:none}
+  .cover{
+    background:linear-gradient(135deg,#0f3460 0%,#16213e 40%,#1a1a2e 100%);
+    color:#fff;padding:60px 48px;border-radius:12px;margin-bottom:40px;
+    position:relative;overflow:hidden
+  }
+  .cover::after{
+    content:"";position:absolute;right:-40px;top:-40px;
+    width:300px;height:300px;border-radius:50%;
+    background:rgba(233,69,96,.15);pointer-events:none
+  }
+  .cover h1{font-size:2.8em;color:#fff;border:none;margin-bottom:12px}
+  .cover .sub{font-size:1.2em;color:#c0c0d0;margin-bottom:24px}
+  .cover .tags{display:flex;flex-wrap:wrap;gap:8px}
+  .cover .tag{
+    background:rgba(255,255,255,.12);color:#e0e0f0;padding:4px 14px;
+    border-radius:20px;font-size:13px;border:1px solid rgba(255,255,255,.2)
+  }
+  .toc{background:#f0f2f8;padding:28px 32px;border-radius:8px;margin-bottom:40px}
+  .toc h3{margin-top:0}
+  .toc ol{columns:2;column-gap:32px;padding-left:20px}
+  .toc li{margin-bottom:4px;break-inside:avoid}
+  .toc a{color:#0f3460}
+  @media(max-width:600px){.toc ol{columns:1}}
+  pre{
+    background:#1e1e2e;color:#cdd6f4;padding:18px 22px;border-radius:8px;
+    overflow-x:auto;margin:16px 0;font-size:13px;line-height:1.7
+  }
+  code{font-family:"Cascadia Code","Fira Code","JetBrains Mono","Courier New",monospace;font-size:.9em}
+  p code,li code{background:#f0f2f8;padding:2px 6px;border-radius:3px;color:#e94560;font-size:.88em}
+  pre code{background:none;padding:0;color:inherit}
+  .diagram-container{text-align:center;margin:24px 0;overflow-x:auto}
+  .diagram-container img{max-width:100%;height:auto;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+  .diagram-caption{text-align:center;color:#888;font-size:13px;margin-top:8px}
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+  th,td{padding:10px 14px;border:1px solid #e0e4f0;text-align:left}
+  th{background:#f0f2f8;font-weight:600;color:#0f3460}
+  tr:nth-child(even){background:#fafbfd}
+  .badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:600}
+  .badge-red{background:#ffeaea;color:#c0392b}
+  .badge-green{background:#e8f5e9;color:#2e7d32}
+  .badge-blue{background:#e3f2fd;color:#1565c0}
+  .badge-orange{background:#fff3e0;color:#e65100}
+  .badge-purple{background:#f3e5f5;color:#7b1fa2}
+  .steps{display:flex;flex-wrap:wrap;gap:16px;margin:20px 0}
+  .step{
+    flex:1;min-width:140px;text-align:center;padding:20px 16px;background:#f0f2f8;
+    border-radius:8px;position:relative
+  }
+  .step-num{width:32px;height:32px;border-radius:50%;background:#e94560;color:#fff;
+    display:inline-flex;align-items:center;justify-content:center;font-weight:700;margin-bottom:8px}
+  .step h4{margin:8px 0 4px}
+  .step p{font-size:13px;color:#666;margin:0}
+  .alert{padding:16px 20px;border-radius:8px;margin:16px 0;border-left:4px solid}
+  .alert-info{background:#e3f2fd;border-color:#2196f3;color:#0d47a1}
+  .alert-warning{background:#fff3e0;border-color:#ff9800;color:#e65100}
+  .alert-tip{background:#e8f5e9;border-color:#4caf50;color:#1b5e20}
+  .alert-error{background:#ffebee;border-color:#f44336;color:#b71c1c}
+  .back-top{position:fixed;bottom:30px;right:30px;width:44px;height:44px;border-radius:50%;
+    background:#e94560;color:#fff;display:flex;align-items:center;justify-content:center;
+    text-decoration:none;font-size:20px;box-shadow:0 4px 12px rgba(233,69,96,.3);
+    transition:transform .2s}
+  .back-top:hover{transform:translateY(-3px)}
+  hr{margin:32px 0;border:none;border-top:1px solid #e0e4f0}
+  .cli-prompt{color:#a6e3a1;user-select:none}
+  .cmd-block{background:#1e1e2e;color:#cdd6f4;padding:18px 22px;border-radius:8px;overflow-x:auto;margin:16px 0;font-size:13px;line-height:1.7;font-family:"Cascadia Code","Fira Code","JetBrains Mono","Courier New",monospace}
+  .cmd-block .comment{color:#6c7086;font-style:italic}
+  .section-desc{color:#666;font-size:14px;margin-top:-8px;margin-bottom:16px}
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+
+<nav class="sidebar">
+  <h2>Agent_TA 运维指南</h2>
+  <a href="#cover">封面</a>
+  <a href="#toc">目录</a>
+  <a href="#overview">系统概述</a>
+  <a href="#requirements">系统要求</a>
+  <a href="#docker-deploy">Docker Compose 部署</a>
+  <a href="#manual-deploy">手动部署</a>
+  <a href="#config">配置参考</a>
+  <a href="#production">生产环境部署</a>
+  <a href="#maintenance">日常维护</a>
+  <a href="#monitoring">健康检查与监控</a>
+  <a href="#backup-restore">备份与恢复</a>
+  <a href="#troubleshooting">常见运维问题</a>
+  <a href="#security">安全注意事项</a>
+  <a href="#appendix">附录</a>
+</nav>
+
+<main class="content">
+
+<section id="cover">
+<div class="cover">
+  <h1>Agent_TA</h1>
+  <p class="sub">运维部署指南 — IT 运维人员专用 · 安装 · 配置 · 部署 · 维护</p>
+  <div class="tags">
+    <span class="tag">FastAPI</span>
+    <span class="tag">React + TypeScript</span>
+    <span class="tag">PostgreSQL 16 + pgvector</span>
+    <span class="tag">DeepSeek V4 Pro</span>
+    <span class="tag">BGE-M3 Embeddings</span>
+    <span class="tag">Docker Compose</span>
+    <span class="tag">Python 3.12</span>
+    <span class="tag">Alembic</span>
+  </div>
+</div>
+</section>
+
+<section id="toc">
+<div class="toc">
+  <h3>目录</h3>
+  <ol>
+    <li><a href="#overview">系统概述</a></li>
+    <li><a href="#requirements">系统要求</a></li>
+    <li><a href="#docker-deploy">Docker Compose 部署</a></li>
+    <li><a href="#manual-deploy">手动部署</a></li>
+    <li><a href="#config">配置参考</a></li>
+    <li><a href="#production">生产环境部署</a></li>
+    <li><a href="#maintenance">日常维护</a></li>
+    <li><a href="#monitoring">健康检查与监控</a></li>
+    <li><a href="#backup-restore">备份与恢复</a></li>
+    <li><a href="#troubleshooting">常见运维问题</a></li>
+    <li><a href="#security">安全注意事项</a></li>
+    <li><a href="#appendix">附录</a></li>
+  </ol>
+</div>
+</section>
+
+<section id="overview">
+<h2>1. 系统概述</h2>
+<p>Agent_TA 是一款 AI 驱动的人力资源招聘智能助手，采用前后端分离架构。前端使用 React + TypeScript，后端基于 FastAPI (Python 3.12)，数据存储使用 PostgreSQL 16 + pgvector 向量扩展，AI 能力依赖 DeepSeek API 和本地 BGE-M3 嵌入模型。</p>
+<p>整个系统可通过 Docker Compose 一键部署，也支持手动分步部署。本文档面向 <strong>IT 运维人员</strong>，涵盖安装部署、配置管理、生产环境加固、日常维护和故障排查等完整运维流程。</p>
+
+<div class="diagram-container">
+  <img src="tools/diagrams/01_system_architecture.png" alt="系统架构图">
+  <p class="diagram-caption">图 1: Agent_TA 系统架构总览</p>
+</div>
+</section>
+
+<section id="requirements">
+<h2>2. 系统要求</h2>
+
+<h3>2.1 硬件要求</h3>
+<table>
+  <tr><th>资源</th><th>最低配置</th><th>推荐配置</th><th>说明</th></tr>
+  <tr><td>CPU</td><td>4 核</td><td>8 核</td><td>BGE-M3 模型推理为 CPU 密集型</td></tr>
+  <tr><td>内存</td><td>8 GB</td><td>16 GB</td><td>BGE-M3 加载约需 2 GB，PostgreSQL 约 1 GB</td></tr>
+  <tr><td>磁盘</td><td>10 GB 空闲</td><td>20 GB+ SSD</td><td>BGE-M3 模型缓存 ~2 GB，Docker 镜像 ~1.5 GB</td></tr>
+  <tr><td>网络</td><td>出站 HTTPS</td><td>稳定宽带</td><td>需访问 DeepSeek API 和 HuggingFace</td></tr>
+</table>
+
+<h3>2.2 软件依赖</h3>
+<table>
+  <tr><th>软件</th><th>最低版本</th><th>用途</th></tr>
+  <tr><td>Docker Engine</td><td>24+</td><td>容器运行时（推荐部署方式）</td></tr>
+  <tr><td>Docker Compose</td><td>V2 (compose 插件)</td><td>服务编排</td></tr>
+  <tr><td>Python</td><td>3.12+</td><td>手动部署后端</td></tr>
+  <tr><td>Node.js</td><td>18+</td><td>手动部署前端</td></tr>
+  <tr><td>PostgreSQL</td><td>16</td><td>手动部署数据库（需 pgvector 扩展）</td></tr>
+  <tr><td>DeepSeek API Key</td><td>—</td><td>从 <a href="https://platform.deepseek.com" target="_blank">platform.deepseek.com</a> 获取</td></tr>
+</table>
+
+<h3>2.3 网络要求</h3>
+<ul>
+  <li><strong>出站 HTTPS</strong>：后端需要访问 DeepSeek API (<code>api.deepseek.com</code>)</li>
+  <li><strong>HuggingFace</strong>：首次启动时从 HuggingFace 下载 BGE-M3 模型（约 2 GB）</li>
+  <li><strong>端口占用</strong>：3000（前端）、8000（后端）、5432（数据库）</li>
+  <li>如使用代理，需配置 <code>HTTP_PROXY</code>/<code>HTTPS_PROXY</code> 环境变量</li>
+</ul>
+
+<div class="alert alert-info">
+  <strong>注意：</strong>BGE-M3 模型首次下载约 2 GB，取决于网络状况可能需要 2-10 分钟。模型会缓存在 <code>~/.cache/huggingface/</code> 目录中，后续启动无需重复下载。
+</div>
+</section>
+
+<section id="docker-deploy">
+<h2>3. Docker Compose 部署（推荐）</h2>
+<p>Docker Compose 是最快捷的部署方式，自动管理 PostgreSQL 和 FastAPI 后端的启动顺序与依赖关系。</p>
+
+<h3>3.1 部署步骤</h3>
+<div class="cmd-block">
+<span class="comment"># 1. 克隆项目代码</span><br>
+git clone &lt;repo-url&gt; Agent_TA<br>
+cd Agent_TA<br><br>
+
+<span class="comment"># 2. 创建并配置环境变量文件</span><br>
+cp backend/.env.example backend/.env<br><br>
+
+<span class="comment"># 3. 编辑 backend/.env, 设置 DeepSeek API Key（必填）</span><br>
+<span class="comment"># 其他参数使用默认值即可启动</span><br><br>
+
+<span class="comment"># 4. 启动所有服务（PostgreSQL + API）</span><br>
+docker compose up -d<br><br>
+
+<span class="comment"># 5. 执行数据库迁移（创建表、索引、约束）</span><br>
+docker compose exec api alembic upgrade head<br><br>
+
+<span class="comment"># 6. 验证后端服务健康状态</span><br>
+curl http://localhost:8000/api/health<br>
+<span class="comment"># 预期输出: {"status":"ok","service":"Agent_TA"}</span>
+</div>
+
+<h3>3.2 验证就绪状态</h3>
+<div class="cmd-block">
+<span class="comment"># 详细就绪检查（返回嵌入模型和 API Key 状态）</span><br>
+curl http://localhost:8000/api/health/ready<br>
+<span class="comment"># 预期输出: {"ready":true,"embedding_loaded":false,"api_key_configured":true,"service":"Agent_TA"}</span><br><br>
+
+<span class="comment"># 查看服务日志</span><br>
+docker compose logs -f api<br><br>
+
+<span class="comment"># 查看数据库日志</span><br>
+docker compose logs -f db
+</div>
+
+<div class="alert alert-warning">
+  <strong>注意：</strong>首次启动时，api 服务会在启动后自动下载 BGE-M3 模型。这会导致首次 API 请求响应较慢（约 2-5 分钟），后续请求恢复正常速度。可以通过日志观察下载进度：<code>docker compose logs -f api</code>。
+</div>
+
+<div class="alert alert-info">
+  <strong>提示：</strong>Docker Compose 配置了 db 服务的健康检查（pg_isready），api 服务会等待数据库就绪后才启动。无需手动处理启动顺序。
+</div>
+
+<h3>3.3 启动前端（开发模式）</h3>
+<p>前端不在 Docker Compose 中，需单独启动（仅开发模式需要）：</p>
+<div class="cmd-block">
+<span class="comment"># 安装前端依赖</span><br>
+cd frontend<br>
+npm install<br><br>
+
+<span class="comment"># 启动开发服务器（默认端口 3000）</span><br>
+npm run dev
+</div>
+
+<p>前端启动后，在浏览器中访问 <strong>http://localhost:3000</strong>。Vite 自动将 <code>/api/*</code> 请求代理到后端 <code>localhost:8000</code>。</p>
+
+<h3>3.4 Docker Compose 服务说明</h3>
+<table>
+  <tr><th>服务名</th><th>镜像</th><th>端口</th><th>依赖</th></tr>
+  <tr><td>db</td><td>pgvector/pgvector:pg16</td><td>5432</td><td>—</td></tr>
+  <tr><td>api</td><td>本地构建 (backend/Dockerfile)</td><td>8000</td><td>db (health check)</td></tr>
+</table>
+
+<p>数据持久化：PostgreSQL 数据存储在 Docker 卷 <code>pgdata</code> 中，重启容器数据不丢失。</p>
+</section>
+
+<section id="manual-deploy">
+<h2>4. 手动部署</h2>
+<p>当无法使用 Docker 或在开发环境中，可以手动部署各个组件。</p>
+
+<h3>4.1 PostgreSQL 数据库</h3>
+<div class="cmd-block">
+<span class="comment"># 确保 PostgreSQL 16 已安装并运行</span><br><br>
+
+<span class="comment"># 创建数据库</span><br>
+psql -U postgres -c "CREATE DATABASE agent_ta;"<br><br>
+
+<span class="comment"># 启用必要扩展（必需）</span><br>
+psql -U postgres -d agent_ta -c "CREATE EXTENSION IF NOT EXISTS vector;"<br>
+psql -U postgres -d agent_ta -c "CREATE EXTENSION IF NOT EXISTS pg_trgm;"
+</div>
+
+<h3>4.2 后端（FastAPI）</h3>
+<div class="cmd-block">
+<span class="comment"># 配置环境变量</span><br>
+<span class="comment"># 编辑 backend/.env，设置 DATABASE_URL 和 DEEPSEEK_API_KEY</span><br><br>
+
+<span class="comment"># 创建 Python 虚拟环境并安装依赖</span><br>
+cd backend<br>
+python -m venv venv<br>
+source venv/bin/activate   <span class="comment"># Linux/Mac</span><br>
+# venv\Scripts\activate    <span class="comment"># Windows</span><br>
+pip install -r requirements.txt<br><br>
+
+<span class="comment"># 执行数据库迁移</span><br>
+alembic upgrade head<br><br>
+
+<span class="comment"># 启动 API 服务（开发模式，热重载）</span><br>
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload<br><br>
+
+<span class="comment"># 生产模式启动（无热重载，多 worker）</span><br>
+<span class="comment"># uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4</span>
+</div>
+
+<h3>4.3 前端</h3>
+<div class="cmd-block">
+<span class="comment"># 安装依赖</span><br>
+cd frontend<br>
+npm install<br><br>
+
+<span class="comment"># 开发模式启动</span><br>
+npm run dev<br><br>
+
+<span class="comment"># 生产构建</span><br>
+npm run build<br><br>
+
+<span class="comment"># 预览生产构建</span><br>
+npm run preview
+</div>
+
+<div class="alert alert-tip">
+  <strong>提示：</strong>手动部署时，前端 Vite 配置了代理规则（<code>frontend/vite.config.ts</code>），将 <code>/api</code> 请求自动转发到后端 <code>localhost:8000</code>。生产环境应使用 Nginx/Caddy 等反向代理替代 Vite 代理。
+</div>
+</section>
+
+<section id="config">
+<h2>5. 配置参考</h2>
+<p>所有后端配置在 <code>backend/app/config.py</code> 中定义，可通过环境变量或 <code>backend/.env</code> 文件覆盖。</p>
+
+<h3>5.1 核心环境变量</h3>
+<table>
+  <tr><th>变量名</th><th>必填</th><th>默认值</th><th>说明</th></tr>
+  <tr><td><code>DEEPSEEK_API_KEY</code></td><td><span class="badge badge-red">是</span></td><td>—</td><td>DeepSeek API 密钥</td></tr>
+  <tr><td><code>DEEPSEEK_BASE_URL</code></td><td>否</td><td><code>https://api.deepseek.com</code></td><td>API 端点地址</td></tr>
+  <tr><td><code>DEEPSEEK_MODEL</code></td><td>否</td><td><code>deepseek-chat</code></td><td>模型名称</td></tr>
+  <tr><td><code>DATABASE_URL</code></td><td>否</td><td><code>postgresql+asyncpg://agent_ta:agent_ta_dev@localhost:5432/agent_ta</code></td><td>数据库异步连接串</td></tr>
+  <tr><td><code>AUTH_API_KEY</code></td><td>否</td><td>空（跳过认证）</td><td>API Bearer token 认证密钥</td></tr>
+  <tr><td><code>CORS_ORIGINS</code></td><td>否</td><td><code>http://localhost:3000</code></td><td>允许的 CORS 来源（逗号分隔）</td></tr>
+  <tr><td><code>EMBEDDING_MODEL_NAME</code></td><td>否</td><td><code>BAAI/bge-m3</code></td><td>Sentence-Transformers 嵌入模型</td></tr>
+  <tr><td><code>EMBEDDING_DIM</code></td><td>否</td><td><code>1024</code></td><td>向量维度（加载时校验）</td></tr>
+  <tr><td><code>TOP_K_CANDIDATES</code></td><td>否</td><td><code>50</code></td><td>检索返回的候选人数</td></tr>
+  <tr><td><code>TOP_K_BENCHMARKS</code></td><td>否</td><td><code>5</code></td><td>历史标杆返回数量</td></tr>
+  <tr><td><code>LLM_RANK_TOP_K</code></td><td>否</td><td><code>15</code></td><td>发送给 LLM 排名的候选人数（≤ TOP_K_CANDIDATES）</td></tr>
+  <tr><td><code>HYBRID_ALPHA</code></td><td>否</td><td><code>0.7</code></td><td>混合检索向量权重（1-α = BM25 权重）</td></tr>
+  <tr><td><code>PII_ENCRYPTION_KEY</code></td><td>否</td><td><code>dev-only-change-in-production-32bytes!</code></td><td>PII 加密密钥（32 字节，生产环境务必更换）</td></tr>
+</table>
+
+<h3>5.2 Docker Compose 环境变量</h3>
+<p>使用 Docker Compose 部署时，<code>docker-compose.yml</code> 中的环境变量配置：</p>
+<table>
+  <tr><th>服务</th><th>环境变量</th><th>说明</th></tr>
+  <tr><td>api</td><td><code>DATABASE_URL</code></td><td>Docker 网络中使用 <code>db</code> 主机名连接数据库</td></tr>
+  <tr><td>api</td><td><code>DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY}</code></td><td>从宿主机环境变量注入</td></tr>
+  <tr><td>api</td><td><code>DEEPSEEK_BASE_URL=${DEEPSEEK_BASE_URL:-https://api.deepseek.com}</code></td><td>可覆盖，默认使用官方 API</td></tr>
+</table>
+
+<div class="alert alert-warning">
+  <strong>重要：</strong>Docker Compose 部署时，<code>backend/.env</code> 文件不会被 Docker 容器自动读取。需要设置宿主机环境变量，或直接在 <code>docker-compose.yml</code> 的 <code>environment</code> 块中指定。
+</div>
+
+<h3>5.3 端口说明</h3>
+<table>
+  <tr><th>服务</th><th>端口</th><th>配置位置</th></tr>
+  <tr><td>前端开发服务器</td><td>3000</td><td><code>frontend/vite.config.ts</code></td></tr>
+  <tr><td>后端 API</td><td>8000</td><td><code>docker-compose.yml</code> / uvicorn 命令行</td></tr>
+  <tr><td>PostgreSQL</td><td>5432</td><td><code>docker-compose.yml</code></td></tr>
+</table>
+</section>
+
+<section id="production">
+<h2>6. 生产环境部署</h2>
+<p>生产环境部署需要特别注意以下配置差异，确保系统安全、稳定、高效运行。</p>
+
+<h3>6.1 安全加固清单</h3>
+<table>
+  <tr><th>检查项</th><th>开发环境</th><th>生产环境要求</th></tr>
+  <tr><td>PII 加密密钥</td><td>硬编码默认值</td><td>使用 <code>fernet.Fernet.generate_key()</code> 生成强随机密钥</td></tr>
+  <tr><td>API 认证</td><td>AUTH_API_KEY 留空</td><td>设置强密码作为 AUTH_API_KEY，启用 Bearer token 认证</td></tr>
+  <tr><td>CORS 配置</td><td>全开放（Credentials: true）</td><td>设置具体的域名白名单</td></tr>
+  <tr><td>热重载</td><td>--reload 启用</td><td>移除 --reload 参数</td></tr>
+  <tr><td>数据库凭据</td><td>默认弱密码</td><td>更换为强密码</td></tr>
+</table>
+
+<h3>6.2 生成 PII 加密密钥</h3>
+<div class="cmd-block">
+<span class="comment"># 使用 Python 生成 Fernet 密钥</span><br>
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"<br><br>
+<span class="comment"># 输出示例: 3XK9jR8mZ2pQ5wE7nB1cV4xY6sA0dF2gH8jK1lO3p</span><br><br>
+
+<span class="comment"># 将生成的密钥设置为 PII_ENCRYPTION_KEY 环境变量</span>
+</div>
+
+<h3>6.3 启用 API 认证</h3>
+<p>在 <code>backend/.env</code> 或环境变量中设置：</p>
+<div class="cmd-block">
+AUTH_API_KEY=your-strong-api-key-here<br><br>
+<span class="comment"># 启用后，所有变更端点和 PII 访问端点需要携带认证头</span><br>
+<span class="comment"># Authorization: Bearer your-strong-api-key-here</span>
+</div>
+
+<p>认证影响范围：</p>
+<ul>
+  <li><strong>POST/PATCH/DELETE 端点</strong>：需要认证</li>
+  <li><strong>简历详情 <code>GET /api/resumes/{id}?show_pii=true</code></strong>：需要认证（获取 PII）</li>
+  <li><strong>只读公共端点</strong>：无需认证（JD 列表、简历列表、匹配历史等）</li>
+</ul>
+
+<h3>6.4 反向代理配置（推荐）</h3>
+<p>在生产环境中，建议在 API 前面放置 Nginx 或 Caddy 反向代理：</p>
+<div class="cmd-block">
+<span class="comment"># Nginx 配置示例</span><br>
+server {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;listen 443 ssl;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;server_name your-domain.com;<br><br>
+&nbsp;&nbsp;&nbsp;&nbsp;location / {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;proxy_pass http://127.0.0.1:3000;<span class="comment">  # 前端静态文件</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;}<br><br>
+&nbsp;&nbsp;&nbsp;&nbsp;location /api/ {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;proxy_pass http://127.0.0.1:8000;<span class="comment">  # 后端 API</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;proxy_set_header Host $host;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;proxy_set_header X-Real-IP $remote_addr;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;}<br>
+}
+</div>
+
+<h3>6.5 其他生产注意事项</h3>
+<ul>
+  <li><strong>数据库连接池</strong>：SQLAlchemy 默认连接池参数适用于大多数场景，高并发时可调大 <code>pool_size</code></li>
+  <li><strong>嵌入模型多 Worker</strong>：BGE-M3 为单例模式，多 Worker 时共享模型实例。如使用 <code>--workers N</code>，需确保嵌入模型只加载一次</li>
+  <li><strong>Docker 重启策略</strong>：可在 <code>docker-compose.yml</code> 中添加 <code>restart: unless-stopped</code></li>
+  <li><strong>Alembic 迁移</strong>：生产环境应使用 <code>alembic upgrade head</code> 管理数据库变更，而非 <code>create_all</code></li>
+  <li><strong>资源限制</strong>：建议在 Docker Compose 中配置 CPU/内存限制，防止容器耗尽宿主机资源</li>
+</ul>
+</section>
+
+<section id="maintenance">
+<h2>7. 日常维护</h2>
+
+<h3>7.1 日志管理</h3>
+<div class="cmd-block">
+<span class="comment"># 查看 API 服务日志（实时跟踪）</span><br>
+docker compose logs -f api<br><br>
+<span class="comment"># 查看数据库日志</span><br>
+docker compose logs -f db<br><br>
+<span class="comment"># 查看最近 100 行日志</span><br>
+docker compose logs --tail=100 api<br><br>
+<span class="comment"># 搜索特定关键词的日志</span><br>
+docker compose logs api | grep "DeepSeek"<br>
+docker compose logs api | grep "ERROR"
+</div>
+
+<h3>7.2 服务管理</h3>
+<div class="cmd-block">
+<span class="comment"># 重启 API 服务</span><br>
+docker compose restart api<br><br>
+<span class="comment"># 重建镜像（代码更新后需要）</span><br>
+docker compose build --no-cache api<br><br>
+<span class="comment"># 查看运行状态</span><br>
+docker compose ps<br><br>
+<span class="comment"># 停止所有服务</span><br>
+docker compose down<br><br>
+<span class="comment"># 停止并删除数据卷（谨慎！会丢失数据）</span><br>
+docker compose down -v
+</div>
+
+<h3>7.3 数据库维护</h3>
+<div class="cmd-block">
+<span class="comment"># 手动执行数据库迁移</span><br>
+docker compose exec api alembic upgrade head<br><br>
+<span class="comment"># 生成新的迁移脚本（模型变更后）</span><br>
+docker compose exec api alembic revision --autogenerate -m "description"<br><br>
+<span class="comment"># 查看迁移历史</span><br>
+docker compose exec api alembic history
+</div>
+
+<h3>7.4 磁盘清理</h3>
+<div class="cmd-block">
+<span class="comment"># 清理未使用的 Docker 镜像</span><br>
+docker image prune -a<br><br>
+<span class="comment"># 清理未使用的 Docker 卷</span><br>
+docker volume prune<br><br>
+<span class="comment"># 查看 Docker 磁盘使用情况</span><br>
+docker system df<br><br>
+<span class="comment"># 清理 Python 缓存文件</span><br>
+find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true<br><br>
+<span class="comment"># 清理 Node 缓存</span><br>
+rm -rf frontend/node_modules/.cache
+</div>
+
+<div class="alert alert-info">
+  <strong>提示：</strong>BGE-M3 模型缓存在 <code>~/.cache/huggingface/</code> 目录下（约 2 GB），删除后重新启动会自动下载。如果磁盘空间紧张，可以清理此目录，但下次启动会变慢。
+</div>
+</section>
+
+<section id="monitoring">
+<h2>8. 健康检查与监控</h2>
+
+<h3>8.1 内置健康检查端点</h3>
+<div class="cmd-block">
+<span class="comment"># 基础健康检查（轻量，无依赖）</span><br>
+curl http://localhost:8000/api/health<br>
+<span class="comment"># 响应: {"status":"ok","service":"Agent_TA"}</span><br><br>
+
+<span class="comment"># 详细就绪检查（验证嵌入模型和 API Key）</span><br>
+curl http://localhost:8000/api/health/ready<br>
+<span class="comment"># 响应: {"ready":true,"embedding_loaded":false,"api_key_configured":true,"service":"Agent_TA"}</span>
+</div>
+
+<table>
+  <tr><th>端点</th><th>用途</th><th>频率建议</th></tr>
+  <tr><td><code>/api/health</code></td><td>进程存活检测（Liveness）</td><td>每 30 秒</td></tr>
+  <tr><td><code>/api/health/ready</code></td><td>服务就绪检测（Readiness）</td><td>每 60 秒</td></tr>
+</table>
+
+<h3>8.2 Docker 健康检查</h3>
+<p>数据库服务已配置内置健康检查：</p>
+<div class="cmd-block">
+<span class="comment"># docker-compose.yml 中 db 服务的健康检查配置</span><br>
+healthcheck:<br>
+&nbsp;&nbsp;test: ["CMD-SHELL", "pg_isready -U agent_ta"]<br>
+&nbsp;&nbsp;interval: 5s<br>
+&nbsp;&nbsp;timeout: 5s<br>
+&nbsp;&nbsp;retries: 5
+</div>
+
+<h3>8.3 监控脚本示例</h3>
+<div class="cmd-block">
+<span class="comment"># 简单存活检查脚本 (check_health.sh)</span><br>
+#!/bin/bash<br>
+URL="http://localhost:8000/api/health"<br>
+response=$(curl -s -o /dev/null -w "%{http_code}" $URL)<br>
+if [ "$response" != "200" ]; then<br>
+&nbsp;&nbsp;&nbsp;&nbsp;echo "[$(date)] Agent_TA API 不可用，HTTP $response" | tee -a /var/log/agent_ta_monitor.log<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="comment"># 可选：发送告警（邮件/企业微信/钉钉）</span><br>
+fi
+</div>
+
+<h3>8.4 建议的监控指标</h3>
+<ul>
+  <li><strong>API 响应状态</strong>：<code>/api/health</code> 返回非 200 时触发告警</li>
+  <li><strong>DeepSeek API 可用性</strong>：定期创建测试 JD 验证 LLM 解析是否正常</li>
+  <li><strong>磁盘空间</strong>：pgvector 数据库随时间增长，监控磁盘使用率</li>
+  <li><strong>PostgreSQL 连接数</strong>：连接数打满时影响系统可用性</li>
+  <li><strong>API Key 有效期</strong>：DeepSeek API Key 到期前预警</li>
+  <li><strong>BGE-M3 模型加载状态</strong>：<code>/api/health/ready</code> 中的 <code>embedding_loaded</code> 字段</li>
+</ul>
+</section>
+
+<section id="backup-restore">
+<h2>9. 备份与恢复</h2>
+
+<h3>9.1 数据库备份</h3>
+<p>由于使用 pgvector 扩展，备份需注意保留向量索引定义：</p>
+
+<div class="cmd-block">
+<span class="comment"># Docker Compose 环境备份</span><br>
+docker compose exec db pg_dump -U agent_ta \<br>
+&nbsp;&nbsp;--no-owner --no-privileges \<br>
+&nbsp;&nbsp;--format=custom \<br>
+&nbsp;&nbsp;--file=/tmp/agent_ta_backup.dump agent_ta<br><br>
+<span class="comment"># 从容器中复制备份文件</span><br>
+docker compose cp db:/tmp/agent_ta_backup.dump ./backups/<br><br>
+<span class="comment"># 备份策略建议</span><br>
+<span class="comment"># - 每日全量备份：保留最近 7 天</span><br>
+<span class="comment"># - 每周全量备份：保留最近 4 周</span><br>
+<span class="comment"># - 每月归档：保留最近 12 个月</span>
+</div>
+
+<div class="alert alert-warning">
+  <strong>注意：</strong>pg_dump 默认会导出 HNSW 索引定义，恢复时自动重建。向量数据本身也被完整导出。确保恢复环境的 PostgreSQL 已安装 pgvector 扩展。
+</div>
+
+<h3>9.2 数据库恢复</h3>
+<div class="cmd-block">
+<span class="comment"># 将备份文件复制到容器</span><br>
+docker compose cp ./backups/agent_ta_backup.dump db:/tmp/<br><br>
+<span class="comment"># 恢复数据库（需确保目标数据库已创建且扩展已启用）</span><br>
+docker compose exec db pg_restore -U agent_ta \<br>
+&nbsp;&nbsp;--clean --no-owner --no-privileges \<br>
+&nbsp;&nbsp;--dbname=agent_ta /tmp/agent_ta_backup.dump
+</div>
+
+<h3>9.3 模型缓存备份</h3>
+<p>BGE-M3 模型缓存目录 <code>~/.cache/huggingface/</code> 可备份以加速新环境部署：</p>
+<div class="cmd-block">
+<span class="comment"># 备份模型缓存</span><br>
+tar -czf bge_m3_cache.tar.gz ~/.cache/huggingface/<br><br>
+<span class="comment"># 恢复模型缓存</span><br>
+tar -xzf bge_m3_cache.tar.gz -C ~/
+</div>
+</section>
+
+<section id="troubleshooting">
+<h2>10. 常见运维问题</h2>
+
+<table>
+  <tr><th>问题</th><th>可能原因</th><th>解决方案</th></tr>
+  <tr>
+    <td>容器启动后立即退出</td>
+    <td>端口冲突、数据库连接失败、环境变量缺失</td>
+    <td>
+      检查端口占用：<code>netstat -tlnp \| grep -E '5432\|8000'</code><br>
+      检查 Docker 日志：<code>docker compose logs api</code><br>
+      确认 <code>DEEPSEEK_API_KEY</code> 已设置
+    </td>
+  </tr>
+  <tr>
+    <td>BGE-M3 模型下载失败</td>
+    <td>网络问题、HuggingFace 不可达</td>
+    <td>
+      配置 HTTP_PROXY/HTTPS_PROXY 环境变量<br>
+      手动下载模型放入缓存目录<br>
+      确保磁盘有 5 GB+ 空间
+    </td>
+  </tr>
+  <tr>
+    <td>DeepSeek API 返回 401</td>
+    <td>API Key 无效或已过期</td>
+    <td>
+      验证 API Key：<code>curl -H "Authorization: Bearer $DEEPSEEK_API_KEY" https://api.deepseek.com/v1/models</code><br>
+      在 DeepSeek 平台重新生成 Key
+    </td>
+  </tr>
+  <tr>
+    <td>PostgreSQL 连接被拒绝</td>
+    <td>数据库未启动、认证失败、网络不通</td>
+    <td>
+      检查数据库状态：<code>docker compose ps db</code><br>
+      检查连接字符串中的用户名/密码<br>
+      Docker 网络中使用 <code>db</code> 主机名而非 <code>localhost</code>
+    </td>
+  </tr>
+  <tr>
+    <td>上传简历返回 409 Conflict</td>
+    <td>文件 SHA-256 哈希重复</td>
+    <td>
+      这是预期的去重行为，同一文件不能重复上传<br>
+      如需重新上传，联系开发人员处理数据库记录
+    </td>
+  </tr>
+  <tr>
+    <td>匹配功能总是返回少量或无结果</td>
+    <td>候选人数不足、嵌入向量未生成</td>
+    <td>
+      确已上传足够简历<br>
+      检查 <code>resume_chunks</code> 表是否有 embedding 数据<br>
+      检查 <code>/api/health/ready</code> 中 embedding_loaded 状态
+    </td>
+  </tr>
+  <tr>
+    <td>LLM 解析总是失败</td>
+    <td>API 额度耗尽、模型名错误、网络超时</td>
+    <td>
+      检查 API 使用额度<br>
+      验证 <code>DEEPSEEK_MODEL</code> 名称正确<br>
+      查看日志：<code>docker compose logs api \| grep "DeepSeek"</code>
+    </td>
+  </tr>
+  <tr>
+    <td>首次请求非常慢</td>
+    <td>BGE-M3 懒加载</td>
+    <td>
+      模型在首次使用时加载，约需 2-5 分钟<br>
+      后续请求恢复正常速度<br>
+      可通过 <code>/api/health/ready</code> 预加载
+    </td>
+  </tr>
+  <tr>
+    <td>Alembic 迁移失败</td>
+    <td>数据库已存在表、凭据错误</td>
+    <td>
+      检查 DATABASE_URL 是否正确<br>
+      检查迁移历史：<code>alembic history</code><br>
+      如已存在表，尝试 <code>alembic stamp head</code>
+    </td>
+  </tr>
+  <tr>
+    <td>前端页面白屏或 API 请求失败</td>
+    <td>Vite 代理未正确配置、后端未启动</td>
+    <td>
+      确认后端是否运行：<code>curl localhost:8000/api/health</code><br>
+      检查 <code>frontend/vite.config.ts</code> 中的代理配置<br>
+      浏览器控制台查看具体错误
+    </td>
+  </tr>
+</table>
+</section>
+
+<section id="security">
+<h2>11. 安全注意事项</h2>
+
+<h3>11.1 PII 数据保护</h3>
+<ul>
+  <li><strong>加密存储</strong>：PII（姓名、邮箱、电话）使用 Fernet 对称加密（AES-128-CBC）后存储在独立的 <code>resume_pii</code> 表中</li>
+  <li><strong>LLM 隔离</strong>：PII 在发送给 DeepSeek API 前已被检测并替换为占位符，LLM 永远不会看到真实 PII</li>
+  <li><strong>密钥管理</strong>：生产环境必须使用 <code>fernet.Fernet.generate_key()</code> 生成的强随机密钥</li>
+</ul>
+
+<h3>11.2 API 安全</h3>
+<ul>
+  <li>变更端点和 PII 访问端点通过 Bearer Token 认证保护（配置 <code>AUTH_API_KEY</code>）</li>
+  <li>CORS 白名单通过 <code>CORS_ORIGINS</code> 配置，生产环境限制为具体域名</li>
+  <li>API 密钥仅在后端存储，不暴露给前端</li>
+</ul>
+
+<h3>11.3 网络安全</h3>
+<ul>
+  <li>Docker Compose 默认创建隔离网络，数据库不暴露到公网</li>
+  <li>生产环境建议使用反向代理（Nginx/Caddy）处理 TLS 终止</li>
+  <li>PostgreSQL 端口（5432）不应直接暴露到外网</li>
+</ul>
+
+<h3>11.4 运维安全</h3>
+<ul>
+  <li>定期执行依赖安全审计：<code>pip audit</code>（Python）、<code>npm audit</code>（Node）</li>
+  <li>Docker 镜像安全扫描：<code>docker scout</code></li>
+  <li>数据库凭据定期轮换</li>
+  <li>监控认证失败日志，及时发现暴力破解尝试</li>
+  <li><strong>切勿将 <code>.env</code> 文件提交到 Git 仓库</strong></li>
+</ul>
+</section>
+
+<section id="appendix">
+<h2>12. 附录</h2>
+
+<h3>12.1 端口速查表</h3>
+<table>
+  <tr><th>端口</th><th>服务</th><th>配置文件</th></tr>
+  <tr><td>3000</td><td>前端开发服务器 (Vite)</td><td><code>frontend/vite.config.ts</code></td></tr>
+  <tr><td>8000</td><td>后端 API (Uvicorn)</td><td><code>docker-compose.yml</code></td></tr>
+  <tr><td>5432</td><td>PostgreSQL</td><td><code>docker-compose.yml</code></td></tr>
+</table>
+
+<h3>12.2 重要文件路径</h3>
+<table>
+  <tr><th>文件</th><th>用途</th></tr>
+  <tr><td><code>backend/.env</code></td><td>后端环境变量配置（不在 Git 中）</td></tr>
+  <tr><td><code>backend/.env.example</code></td><td>环境变量模板</td></tr>
+  <tr><td><code>docker-compose.yml</code></td><td>Docker 服务编排</td></tr>
+  <tr><td><code>backend/app/config.py</code></td><td>所有可配置参数定义</td></tr>
+  <tr><td><code>backend/app/database.py</code></td><td>数据库引擎和会话配置</td></tr>
+  <tr><td><code>backend/alembic/</code></td><td>数据库迁移脚本</td></tr>
+  <tr><td><code>backend/db/init.sql</code></td><td>PostgreSQL 扩展初始化 SQL</td></tr>
+  <tr><td><code>backend/Dockerfile</code></td><td>API 服务 Docker 镜像构建</td></tr>
+  <tr><td><code>frontend/vite.config.ts</code></td><td>Vite 配置（端口、代理规则）</td></tr>
+  <tr><td><code>frontend/package.json</code></td><td>前端依赖和脚本</td></tr>
+</table>
+
+<h3>12.3 Docker 命令速查</h3>
+<table>
+  <tr><th>命令</th><th>用途</th></tr>
+  <tr><td><code>docker compose up -d</code></td><td>启动所有服务（后台）</td></tr>
+  <tr><td><code>docker compose down</code></td><td>停止并移除所有服务</td></tr>
+  <tr><td><code>docker compose logs -f [service]</code></td><td>实时查看服务日志</td></tr>
+  <tr><td><code>docker compose restart [service]</code></td><td>重启指定服务</td></tr>
+  <tr><td><code>docker compose build --no-cache [service]</code></td><td>重建指定服务镜像（不使用缓存）</td></tr>
+  <tr><td><code>docker compose exec [service] [cmd]</code></td><td>在运行中的容器内执行命令</td></tr>
+  <tr><td><code>docker compose ps</code></td><td>查看所有服务运行状态</td></tr>
+  <tr><td><code>docker system df</code></td><td>查看 Docker 磁盘使用情况</td></tr>
+</table>
+
+<hr>
+
+<p style="text-align:center;color:#999;font-size:13px;margin:40px 0 20px">
+  Agent_TA — 运维部署指南 · 版本 0.1.0<br>
+  本文档面向 IT 运维人员，基于项目源代码和配置文件生成
+</p>
+
+</main>
+</div>
+
+<a href="#cover" class="back-top" title="回到顶部">↑</a>
+
+</body>
+</html>

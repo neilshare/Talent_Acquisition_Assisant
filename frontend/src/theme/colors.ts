@@ -1,0 +1,38 @@
+export const colors = {
+  gradient: {
+    from: '#4263EB',
+    to: '#7048E8',
+    fromDark: '#5C7CFA',
+    toDark: '#845EF7',
+    accent: '#15AABF',
+    accentDark: '#20C997',
+  },
+  score: {
+    high: '#2B8A3E',
+    highDark: '#69DB7C',
+    medium: '#15AABF',
+    mediumDark: '#3BC9DB',
+    low: '#F59F00',
+    lowDark: '#FFD43B',
+    poor: '#E03131',
+    poorDark: '#FF6B6B',
+  },
+  status: {
+    active: '#2B8A3E',
+    activeDark: '#69DB7C',
+    inactive: '#868E96',
+    hired: '#1971C2',
+    hiredDark: '#74C0FC',
+    rejected: '#E03131',
+    rejectedDark: '#FF6B6B',
+    candidate: '#F59F00',
+    candidateDark: '#FFD43B',
+  },
+  seniority: {
+    junior: { light: '#868E96', dark: '#909296' },
+    mid: { light: '#1971C2', dark: '#74C0FC' },
+    senior: { light: '#15AABF', dark: '#3BC9DB' },
+    lead: { light: '#F59F00', dark: '#FFD43B' },
+    executive: { light: '#E03131', dark: '#FF6B6B' },
+  },
+} as const;
