@@ -1,9 +1,8 @@
 """双路 RAG 检索服务 -- 候选人检索 + 历史标杆检索"""
 
 import logging
-from uuid import UUID
 
-from sqlalchemy import select, text
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -18,6 +17,96 @@ FUSION_K = 60
 def _rank_fusion(vector_rank: int, bm25_rank: int, alpha: float) -> float:
     """Reciprocal Rank Fusion: 结合向量和 BM25 排名"""
     return alpha / (FUSION_K + vector_rank) + (1.0 - alpha) / (FUSION_K + bm25_rank)
+
+
+def _serialize_embedding(embedding: list[float]) -> bytes:
+    """将 float 列表编码为 sqlite-vec BLOB"""
+    import sqlite_vec
+
+    return sqlite_vec.serialize_float32(embedding)
+
+
+def _build_in_params(prefix: str, items: list) -> tuple[str, dict]:
+    """构建动态 IN (:p0, :p1, ...) 参数，替代 PostgreSQL ANY(:array)"""
+    if not items:
+        return "('__empty__')", {}
+    placeholders = ", ".join(f":{prefix}_{i}" for i in range(len(items)))
+    params = {f"{prefix}_{i}": v for i, v in enumerate(items)}
+    return f"({placeholders})", params
+
+
+async def _ensure_fts5_tables(session: AsyncSession):
+    """创建 FTS5 全文搜索虚拟表及同步触发器（幂等）"""
+    # resume_chunks FTS5
+    await session.execute(text("""
+        CREATE VIRTUAL TABLE IF NOT EXISTS resume_chunks_fts USING fts5(
+            chunk_id, chunk_text
+        )
+    """))
+    # 索引已有数据
+    await session.execute(text("""
+        INSERT OR IGNORE INTO resume_chunks_fts(chunk_id, chunk_text)
+        SELECT id, chunk_text FROM resume_chunks
+    """))
+    # 同步触发器
+    await session.execute(text("""
+        CREATE TRIGGER IF NOT EXISTS rc_fts_insert AFTER INSERT ON resume_chunks
+        BEGIN
+            INSERT INTO resume_chunks_fts(chunk_id, chunk_text)
+            VALUES (new.id, new.chunk_text);
+        END
+    """))
+    await session.execute(text("""
+        CREATE TRIGGER IF NOT EXISTS rc_fts_delete AFTER DELETE ON resume_chunks
+        BEGIN
+            INSERT INTO resume_chunks_fts(resume_chunks_fts, chunk_id, chunk_text)
+            VALUES ('delete', old.id, old.chunk_text);
+        END
+    """))
+    await session.execute(text("""
+        CREATE TRIGGER IF NOT EXISTS rc_fts_update AFTER UPDATE ON resume_chunks
+        BEGIN
+            INSERT INTO resume_chunks_fts(resume_chunks_fts, chunk_id, chunk_text)
+            VALUES ('delete', old.id, old.chunk_text);
+            INSERT INTO resume_chunks_fts(chunk_id, chunk_text)
+            VALUES (new.id, new.chunk_text);
+        END
+    """))
+
+    # jd_chunks FTS5
+    await session.execute(text("""
+        CREATE VIRTUAL TABLE IF NOT EXISTS jd_chunks_fts USING fts5(
+            chunk_id, chunk_text
+        )
+    """))
+    await session.execute(text("""
+        INSERT OR IGNORE INTO jd_chunks_fts(chunk_id, chunk_text)
+        SELECT id, chunk_text FROM jd_chunks
+    """))
+    await session.execute(text("""
+        CREATE TRIGGER IF NOT EXISTS jdc_fts_insert AFTER INSERT ON jd_chunks
+        BEGIN
+            INSERT INTO jd_chunks_fts(chunk_id, chunk_text)
+            VALUES (new.id, new.chunk_text);
+        END
+    """))
+    await session.execute(text("""
+        CREATE TRIGGER IF NOT EXISTS jdc_fts_delete AFTER DELETE ON jd_chunks
+        BEGIN
+            INSERT INTO jd_chunks_fts(jd_chunks_fts, chunk_id, chunk_text)
+            VALUES ('delete', old.id, old.chunk_text);
+        END
+    """))
+    await session.execute(text("""
+        CREATE TRIGGER IF NOT EXISTS jdc_fts_update AFTER UPDATE ON jd_chunks
+        BEGIN
+            INSERT INTO jd_chunks_fts(jd_chunks_fts, chunk_id, chunk_text)
+            VALUES ('delete', old.id, old.chunk_text);
+            INSERT INTO jd_chunks_fts(chunk_id, chunk_text)
+            VALUES (new.id, new.chunk_text);
+        END
+    """))
+    await session.commit()
 
 
 class SearchService:
@@ -42,48 +131,41 @@ class SearchService:
         if top_k is None:
             top_k = settings.top_k_candidates
 
-        embedding_str = f"[{','.join(str(x) for x in jd_embedding)}]"
+        query_vec = _serialize_embedding(jd_embedding)
         bm25_query = jd_text[:1000] if jd_text else ""
 
-        # 分别获取向量排名和 BM25 排名
+        # 确保 FTS5 表已创建
+        await _ensure_fts5_tables(session)
+
+        # 向量搜索
         vector_query = text("""
-            SELECT
-                rc.resume_id,
-                rc.chunk_type,
-                rc.chunk_text,
-                (1.0 - (rc.embedding <=> :embedding::vector)) AS cosine_sim
+            SELECT rc.resume_id, rc.chunk_type, rc.chunk_text,
+                   1.0 - vec_distance_cosine(rc.embedding, :query_vec) AS cosine_sim
             FROM resume_chunks rc
             WHERE rc.embedding IS NOT NULL
             ORDER BY cosine_sim DESC
             LIMIT :limit
         """)
 
-        bm25_query_sql = text("""
-            SELECT
-                rc.resume_id,
-                rc.chunk_type,
-                rc.chunk_text,
-                ts_rank(
-                    to_tsvector('simple'::regconfig, rc.chunk_text),
-                    plainto_tsquery('simple'::regconfig, :jd_text)
-                ) AS bm25_score
-            FROM resume_chunks rc
-            WHERE ts_rank(
-                    to_tsvector('simple'::regconfig, rc.chunk_text),
-                    plainto_tsquery('simple'::regconfig, :jd_text)
-                ) > 0
-            ORDER BY bm25_score DESC
-            LIMIT :limit
-        """)
-
         vector_result = await session.execute(
-            vector_query,
-            {"embedding": embedding_str, "limit": top_k * 3},
+            vector_query, {"query_vec": query_vec, "limit": top_k * 3}
         )
-        bm25_result = await session.execute(
-            bm25_query_sql,
-            {"jd_text": bm25_query, "limit": top_k * 3},
-        )
+
+        # BM25 搜索
+        bm25_result = None
+        if bm25_query.strip():
+            bm25_query_sql = text("""
+                SELECT fts.chunk_id, rc.resume_id, rc.chunk_type, rc.chunk_text,
+                       bm25(resume_chunks_fts, 0) AS bm25_score
+                FROM resume_chunks_fts fts
+                JOIN resume_chunks rc ON rc.id = fts.chunk_id
+                WHERE resume_chunks_fts MATCH :jd_text
+                ORDER BY bm25_score
+                LIMIT :limit
+            """)
+            bm25_result = await session.execute(
+                bm25_query_sql, {"jd_text": bm25_query, "limit": top_k * 3}
+            )
 
         # 按 resume_id 聚合并分配排名
         vector_ranks: dict[str, tuple[int, float, str, str]] = {}
@@ -95,12 +177,13 @@ class SearchService:
                 vector_ranks[rid] = (rank, float(row[3]), row[1], row[2])
 
         bm25_ranks: dict[str, int] = {}
-        rank = 0
-        for row in bm25_result.fetchall():
-            rid = str(row[0])
-            if rid not in bm25_ranks:
-                rank += 1
-                bm25_ranks[rid] = rank
+        if bm25_result is not None:
+            rank = 0
+            for row in bm25_result.fetchall():
+                rid = str(row[1])
+                if rid not in bm25_ranks:
+                    rank += 1
+                    bm25_ranks[rid] = rank
 
         # Rank Fusion
         all_ids = set(vector_ranks.keys()) | set(bm25_ranks.keys())
@@ -142,28 +225,30 @@ class SearchService:
         if top_k is None:
             top_k = settings.top_k_benchmarks
 
-        embedding_str = f"[{','.join(str(x) for x in jd_embedding)}]"
+        query_vec = _serialize_embedding(jd_embedding)
 
-        # 使用子查询修复排序：先取每 JD 最佳块，再按全局 similarity 排序
+        # 用窗口函数替代 DISTINCT ON
         query = text("""
             WITH best_per_jd AS (
-                SELECT DISTINCT ON (jc.jd_id)
-                    jc.jd_id,
-                    j.title AS jd_title,
-                    (1.0 - (jc.embedding <=> :embedding::vector)) AS similarity
+                SELECT jc.jd_id, j.title AS jd_title,
+                       1.0 - vec_distance_cosine(jc.embedding, :query_vec) AS similarity,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY jc.jd_id
+                           ORDER BY 1.0 - vec_distance_cosine(jc.embedding, :query_vec) DESC
+                       ) AS rn
                 FROM jd_chunks jc
                 JOIN jds j ON jc.jd_id = j.id
                 WHERE jc.embedding IS NOT NULL
-                ORDER BY jc.jd_id, similarity DESC
             )
             SELECT jd_id, jd_title, similarity
             FROM best_per_jd
+            WHERE rn = 1
             ORDER BY similarity DESC
             LIMIT :limit
         """)
 
         result = await session.execute(
-            query, {"embedding": embedding_str, "limit": top_k * 10}
+            query, {"query_vec": query_vec, "limit": top_k * 10}
         )
         similar_jd_rows = result.fetchall()
 
@@ -177,21 +262,19 @@ class SearchService:
             for row in similar_jd_rows
         }
 
-        # 批量查询：使用 IN 子句替代 N+1 循环
-        hh_query = text("""
-            SELECT
-                hh.jd_id,
-                hh.resume_id,
-                j.title AS jd_title
+        # 批量查询 — 用 IN 替代 ANY
+        in_clause, in_params = _build_in_params("jd", jd_ids)
+        hh_query = text(f"""
+            SELECT hh.jd_id, hh.resume_id, j.title AS jd_title
             FROM historical_hires hh
             JOIN jds j ON hh.jd_id = j.id
-            WHERE hh.jd_id = ANY(:jd_ids)
+            WHERE hh.jd_id IN {in_clause}
             ORDER BY hh.created_at DESC
             LIMIT :limit
         """)
 
         result = await session.execute(
-            hh_query, {"jd_ids": jd_ids, "limit": top_k}
+            hh_query, {**in_params, "limit": top_k}
         )
         hire_rows = result.fetchall()
 
@@ -200,13 +283,14 @@ class SearchService:
 
         # 批量获取所有简历的结构化数据
         resume_ids = [row[1] for row in hire_rows]
-        resume_query = text("""
+        in_clause2, in_params2 = _build_in_params("rid", resume_ids)
+        resume_query = text(f"""
             SELECT r.id, r.structured_data
             FROM resumes r
-            WHERE r.id = ANY(:resume_ids)
+            WHERE r.id IN {in_clause2}
         """)
         resume_result = await session.execute(
-            resume_query, {"resume_ids": resume_ids}
+            resume_query, in_params2
         )
         resume_map = {str(row[0]): row[1] for row in resume_result.fetchall()}
 
@@ -239,25 +323,28 @@ class SearchService:
         if not outcomes:
             return []
 
-        embedding_str = f"[{','.join(str(x) for x in jd_embedding)}]"
+        query_vec = _serialize_embedding(jd_embedding)
+
         similar_query = text("""
             WITH best_per_jd AS (
-                SELECT DISTINCT ON (jc.jd_id)
-                    jc.jd_id,
-                    j.title AS jd_title,
-                    (1.0 - (jc.embedding <=> :embedding::vector)) AS similarity
+                SELECT jc.jd_id, j.title AS jd_title,
+                       1.0 - vec_distance_cosine(jc.embedding, :query_vec) AS similarity,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY jc.jd_id
+                           ORDER BY 1.0 - vec_distance_cosine(jc.embedding, :query_vec) DESC
+                       ) AS rn
                 FROM jd_chunks jc
                 JOIN jds j ON jc.jd_id = j.id
                 WHERE jc.embedding IS NOT NULL
-                ORDER BY jc.jd_id, similarity DESC
             )
             SELECT jd_id, jd_title, similarity
             FROM best_per_jd
+            WHERE rn = 1
             ORDER BY similarity DESC
             LIMIT :limit
         """)
         result = await session.execute(
-            similar_query, {"embedding": embedding_str, "limit": top_k * 10}
+            similar_query, {"query_vec": query_vec, "limit": top_k * 10}
         )
         similar_jd_rows = result.fetchall()
         if not similar_jd_rows:
@@ -269,37 +356,33 @@ class SearchService:
             for row in similar_jd_rows
         }
 
-        outcome_query = text("""
-            SELECT
-                co.jd_id,
-                co.resume_id,
-                co.outcome,
-                co.reason,
-                co.decision_notes,
-                j.title AS jd_title
+        in_clause_jd, params_jd = _build_in_params("jd", jd_ids)
+        in_clause_out, params_out = _build_in_params("out", outcomes)
+        all_params = {**params_jd, **params_out, "limit": top_k}
+
+        outcome_query = text(f"""
+            SELECT co.jd_id, co.resume_id, co.outcome, co.reason,
+                   co.decision_notes, j.title AS jd_title
             FROM candidate_outcomes co
             JOIN jds j ON co.jd_id = j.id
-            WHERE co.jd_id = ANY(:jd_ids)
-              AND co.outcome = ANY(:outcomes)
+            WHERE co.jd_id IN {in_clause_jd}
+              AND co.outcome IN {in_clause_out}
             ORDER BY co.created_at DESC
             LIMIT :limit
         """)
-        result = await session.execute(
-            outcome_query, {"jd_ids": jd_ids, "outcomes": outcomes, "limit": top_k}
-        )
+        result = await session.execute(outcome_query, all_params)
         outcome_rows = result.fetchall()
         if not outcome_rows:
             return []
 
         resume_ids = [row[1] for row in outcome_rows]
-        resume_query = text("""
+        in_clause_rid, params_rid = _build_in_params("rid", resume_ids)
+        resume_query = text(f"""
             SELECT r.id, r.structured_data
             FROM resumes r
-            WHERE r.id = ANY(:resume_ids)
+            WHERE r.id IN {in_clause_rid}
         """)
-        resume_result = await session.execute(
-            resume_query, {"resume_ids": resume_ids}
-        )
+        resume_result = await session.execute(resume_query, params_rid)
         resume_map = {str(row[0]): row[1] for row in resume_result.fetchall()}
 
         benchmarks = []

@@ -1,7 +1,6 @@
 """JD 管理 API"""
 
 import logging
-from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from sqlalchemy import select
@@ -9,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_session
 from app.middleware.auth import require_auth
+from app.services.search import _serialize_embedding
 from app.models.db import JDChunk, JobDescription
 from app.models.schemas import JDCreateRequest, JDResponse, JDUpdateRequest, ParsedJD
 from app.services.embedding import get_embedding_service
@@ -138,7 +138,7 @@ async def list_jds(
 
 @router.get("/{jd_id}", response_model=JDResponse)
 async def get_jd(
-    jd_id: UUID,
+    jd_id: str,
     session: AsyncSession = Depends(get_session),
 ):
     """获取 JD 详情"""
@@ -163,7 +163,7 @@ async def get_jd(
 
 @router.patch("/{jd_id}", response_model=JDResponse)
 async def update_jd(
-    jd_id: UUID,
+    jd_id: str,
     req: JDUpdateRequest,
     session: AsyncSession = Depends(get_session),
     _: bool = Depends(require_auth),
@@ -211,7 +211,7 @@ async def update_jd(
                     jd_id=jd.id,
                     chunk_type=chunk["chunk_type"],
                     chunk_text=chunk["chunk_text"],
-                    embedding=embeddings[i],
+                    embedding=_serialize_embedding(embeddings[i]),
                 ))
 
     # 更新其他字段

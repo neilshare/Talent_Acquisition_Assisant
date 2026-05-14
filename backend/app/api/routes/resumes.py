@@ -2,7 +2,6 @@
 
 import json
 import logging
-from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Security, UploadFile, File
 from fastapi.security import HTTPAuthorizationCredentials
@@ -13,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_session
 from app.config import settings
 from app.middleware.auth import require_auth, security_scheme
+from app.services.search import _serialize_embedding
 from app.models.db import Resume, ResumeChunk, ResumePII
 from app.models.schemas import (
     ParsedResume,
@@ -106,7 +106,7 @@ async def upload_resume(
             resume_id=resume.id,
             chunk_type=chunk["chunk_type"],
             chunk_text=chunk["chunk_text"],
-            embedding=embeddings[i] if i < len(embeddings) else None,
+            embedding=_serialize_embedding(embeddings[i]) if i < len(embeddings) else None,
         ))
 
     try:
@@ -157,7 +157,7 @@ async def list_resumes(
 
 @router.get("/{resume_id}", response_model=ResumeDetail)
 async def get_resume(
-    resume_id: UUID,
+    resume_id: str,
     show_pii: bool = False,
     session: AsyncSession = Depends(get_session),
     credentials: HTTPAuthorizationCredentials | None = Security(security_scheme),
@@ -201,7 +201,7 @@ async def get_resume(
 
 @router.delete("/{resume_id}")
 async def delete_resume(
-    resume_id: UUID,
+    resume_id: str,
     session: AsyncSession = Depends(get_session),
     _: bool = Depends(require_auth),
 ):
@@ -220,7 +220,7 @@ async def delete_resume(
 
 @router.patch("/{resume_id}/status")
 async def update_resume_status(
-    resume_id: UUID,
+    resume_id: str,
     update: ResumeStatusUpdate,
     session: AsyncSession = Depends(get_session),
     _: bool = Depends(require_auth),
@@ -258,7 +258,7 @@ def _calc_parse_confidence(data: ParsedResume) -> float:
     return round(score / weight, 2) if weight > 0 else 0.0
 
 
-def _build_chunks(resume_id: UUID, data: ParsedResume, raw_text: str) -> list[dict]:
+def _build_chunks(resume_id: str | None, data: ParsedResume, raw_text: str) -> list[dict]:
     """将结构化简历数据拆分为文本块。始终包含 raw_text 块以确保可搜索性。"""
     chunks = []
 

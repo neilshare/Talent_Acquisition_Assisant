@@ -4,7 +4,7 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    database_url: str = "postgresql+asyncpg://agent_ta:agent_ta_dev@localhost:5432/agent_ta"
+    database_url: str = "sqlite+aiosqlite:///data/agent_ta.db"
 
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
