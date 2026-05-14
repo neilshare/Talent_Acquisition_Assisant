@@ -35,9 +35,9 @@
        │                      │
        ▼                      ▼
 ┌──────────────┐    ┌────────────────────┐
-│  DeepSeek API │    │  PostgreSQL 16     │
-│  (LLM parse + │    │  + pgvector (HNSW) │
-│   ranking)    │    │  + pg_trgm (GIN)   │
+│  DeepSeek API │    │  SQLite            │
+│  (LLM parse + │    │  + sqlite-vec      │
+│   ranking)    │    │  + FTS5            │
 └──────────────┘    └────────────────────┘
        │                      │
        └──────────────────────┘
@@ -58,7 +58,7 @@
 |-------------|-------------------|
 | **Frontend / 前端** | React 18, TypeScript 5.7, Vite 6, Mantine v7, React Router v7, i18next |
 | **Backend / 后端** | Python 3.12, FastAPI, Uvicorn, SQLAlchemy 2.0 (async), Pydantic v2 |
-| **Database / 数据库** | PostgreSQL 16, pgvector (HNSW), pg_trgm (GIN) |
+| **Database / 数据库** | SQLite, sqlite-vec (vector), FTS5 (full-text) |
 | **AI/ML** | DeepSeek (LLM parsing + ranking), BAAI/bge-m3 (sentence-transformers, 1024-dim) |
 | **Document / 文档解析** | PyMuPDF (PDF), python-docx (DOCX) |
 | **Infra / 基础设施** | Docker Compose, Alembic (migrations), Fernet (PII encryption) |
@@ -85,7 +85,7 @@ Agent_TA/
 │   │   └── versions/
 │   │       └── 0001_initial_schema.py # Full schema + constraints + indexes
 │   ├── db/
-│   │   └── init.sql                  # CREATE EXTENSION vector, pg_trgm
+│   │   └── init.sql                  # (deprecated — extensions auto-loaded by app code)
 │   └── app/
 │       ├── main.py                   # FastAPI app, CORS, lifespan, health/ready
 │       ├── config.py                 # Pydantic Settings (19 configurable params)
@@ -171,7 +171,8 @@ cp backend/.env.example backend/.env
 ### 2. Start Backend / 启动后端
 
 ```bash
-# Start PostgreSQL + API server / 启动 PostgreSQL + API 服务
+# Start API server (SQLite database auto-created in data/)
+# 启动 API 服务（SQLite 数据库自动创建在 data/ 目录下）
 docker compose up -d
 
 # Initialize database schema (tables + indexes + constraints)
@@ -315,7 +316,7 @@ Open / 打开 **http://localhost:3000**
 | `DEEPSEEK_API_KEY` | **Yes** | — | DeepSeek API key / 密钥 |
 | `DEEPSEEK_BASE_URL` | No | `https://api.deepseek.com` | API endpoint / 端点 |
 | `DEEPSEEK_MODEL` | No | `deepseek-chat` | Model name / 模型名称 |
-| `DATABASE_URL` | No | `postgresql+asyncpg://...` | DB connection string / 数据库连接 |
+| `DATABASE_URL` | No | `sqlite+aiosqlite:///./data/agent_ta.db` | DB connection (SQLite file, auto-created) |
 | `AUTH_API_KEY` | No | (empty/skip) | API auth key; leave empty in dev / 留空跳过认证 |
 | `CORS_ORIGINS` | No | `http://localhost:3000` | Comma-separated origins / 逗号分隔的来源 |
 | `EMBEDDING_MODEL_NAME` | No | `BAAI/bge-m3` | Sentence-transformers model / 模型名称 |
@@ -332,7 +333,7 @@ Open / 打开 **http://localhost:3000**
 |---------|------|----------------|
 | Frontend dev server / 前端 | 3000 | `frontend/vite.config.ts` |
 | Backend API / 后端 | 8000 | `docker-compose.yml` |
-| PostgreSQL | 5432 | `docker-compose.yml` |
+| SQLite (file) | — | `data/agent_ta.db` (auto-created) |
 
 ---
 
@@ -342,14 +343,14 @@ Open / 打开 **http://localhost:3000**
 |-------|---------|-------------|
 | `resumes` | Uploaded resumes + structured data | `source_hash` (UNIQUE), `status` CHECK, index |
 | `resume_pii` | Encrypted PII (1:1 FK) | `resume_id` FK CASCADE, UNIQUE |
-| `resume_chunks` | Chunked text + 1024-dim embeddings | `resume_id` FK CASCADE, HNSW (cosine), GIN (fulltext) |
+| `resume_chunks` | Chunked text + 1024-dim embeddings | `resume_id` FK CASCADE; vector via sqlite-vec, FTS5 for full-text |
 | `jds` | Job descriptions + structured data | `status` CHECK, index |
-| `jd_chunks` | Chunked JD text + 1024-dim embeddings | `jd_id` FK CASCADE, HNSW (cosine), GIN (fulltext) |
+| `jd_chunks` | Chunked JD text + 1024-dim embeddings | `jd_id` FK CASCADE; vector via sqlite-vec, FTS5 for full-text |
 | `historical_hires` | Successful placements (benchmarks) | `jd_id` FK CASCADE, `resume_id` FK CASCADE, UNIQUE(jd_id, resume_id) |
 | `candidate_outcomes` | Per (JD,Resume) decisions | `jd_id`+`resume_id` UNIQUE, outcome CHECK (hired/rejected/shortlisted/interviewed/withdrawn), indexes on jd_id, resume_id, outcome |
 | `match_results` | Cached match outputs | `jd_id` FK CASCADE, index |
 
-Extensions / 扩展: `vector` (pgvector), `pg_trgm` (trigram search)
+Database / 数据库: SQLite + sqlite-vec (cosine distance) + FTS5 (full-text search via BM25)
 
 ---
 
@@ -363,7 +364,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Requires PostgreSQL 16 with `pgvector` and `pg_trgm` extensions.
+SQLite database is auto-created in `data/agent_ta.db` — no external database setup needed.
 
 ### Database Migrations / 数据库迁移
 
