@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_session
 from app.config import settings
 from app.middleware.auth import require_auth, security_scheme
+from app.services.search import _serialize_embedding
 from app.models.db import Resume, ResumeChunk, ResumePII
 from app.models.schemas import (
     ParsedResume,
@@ -106,7 +107,7 @@ async def upload_resume(
             resume_id=resume.id,
             chunk_type=chunk["chunk_type"],
             chunk_text=chunk["chunk_text"],
-            embedding=embeddings[i] if i < len(embeddings) else None,
+            embedding=_serialize_embedding(embeddings[i]) if i < len(embeddings) else None,
         ))
 
     try:

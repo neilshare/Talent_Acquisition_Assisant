@@ -1,2 +1,6 @@
-CREATE EXTENSION IF NOT EXISTS vector;
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
+-- PostgreSQL 专用初始化脚本（已弃用）
+-- 项目已迁移到 SQLite + sqlite-vec，此文件不再需要。
+-- 保留此文件仅为记录历史 PostgreSQL 扩展依赖：
+--   CREATE EXTENSION IF NOT EXISTS vector;
+--   CREATE EXTENSION IF NOT EXISTS pg_trgm;
+-- SQLite 扩展（vector, FTS5）由应用代码自动加载。

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_session
 from app.middleware.auth import require_auth
+from app.services.search import _serialize_embedding
 from app.models.db import JDChunk, JobDescription
 from app.models.schemas import JDCreateRequest, JDResponse, ParsedJD
 from app.services.embedding import get_embedding_service
@@ -60,7 +61,7 @@ async def create_jd(
                 jd_id=jd.id,
                 chunk_type=chunk["chunk_type"],
                 chunk_text=chunk["chunk_text"],
-                embedding=embeddings[i],
+                embedding=_serialize_embedding(embeddings[i]),
             ))
 
     await session.commit()

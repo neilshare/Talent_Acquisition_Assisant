@@ -36,3 +36,11 @@ pgdata/
 
 # Generated
 *.generated.*
+
+# Python venv
+backend/venv/
+backend/.venv/
+
+# SQLite data
+backend/data/
+
