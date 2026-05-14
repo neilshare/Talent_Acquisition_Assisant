@@ -215,7 +215,7 @@ export function MatchPage() {
 
   return (
     <>
-      <PageHeader title={t("match.start")} subtitle={t("match.subtitle") || "Run the ranking engine against an open role."} />
+      <PageHeader title={t("match.start")} subtitle={t("match.subtitle")} />
 
       <Paper withBorder radius="lg" p="lg" mb="lg">
         <Group align="flex-end" wrap="wrap">

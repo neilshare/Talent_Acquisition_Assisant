@@ -229,7 +229,7 @@ export function ResumePage() {
 
       <PageHeader
         title={t("resume.list_title")}
-        subtitle={t("resume.subtitle") || "Review resumes, update outcomes, and track status changes."}
+        subtitle={t("resume.subtitle")}
         actions={
           <Group>
             {selectedIds.size > 0 && (

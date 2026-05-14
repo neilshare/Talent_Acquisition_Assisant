@@ -41,6 +41,7 @@
     "raw_text": "JD 原文",
     "status_open": "招聘中",
     "status_closed": "已关闭",
+    "subtitle": "管理招聘职位及其用人标准",
     "list_title": "职位列表",
     "detail": "JD 详情",
     "required_skills": "必备技能",
@@ -61,6 +62,7 @@
   },
   "resume": {
     "upload": "上传简历",
+    "subtitle": "查看简历、更新状态、追踪变更",
     "list_title": "简历列表",
     "detail": "简历详情",
     "status_candidate": "候选人",
@@ -99,6 +101,7 @@
     "raw_text": "原始文本"
   },
   "match": {
+    "subtitle": "针对开放职位运行智能匹配引擎",
     "start": "开始匹配",
     "select_jd": "选择职位",
     "results": "匹配结果",

@@ -82,7 +82,7 @@ export function JDPage() {
     <>
       <PageHeader
         title={t("jd.list_title")}
-        subtitle={t("jd.subtitle") || "Manage open roles and their hiring criteria."}
+        subtitle={t("jd.subtitle")}
         actions={<GradientButton onClick={() => setCreateOpen(true)}>{t("jd.create")}</GradientButton>}
       />
 

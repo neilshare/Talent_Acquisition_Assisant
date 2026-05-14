@@ -41,6 +41,7 @@
     "raw_text": "JD Text",
     "status_open": "Open",
     "status_closed": "Closed",
+    "subtitle": "Manage open roles and their hiring criteria",
     "list_title": "Job List",
     "detail": "JD Detail",
     "required_skills": "Required Skills",
@@ -61,6 +62,7 @@
   },
   "resume": {
     "upload": "Upload Resume",
+    "subtitle": "Review resumes, update outcomes, and track status changes",
     "list_title": "Resume List",
     "detail": "Resume Detail",
     "status_candidate": "Candidate",
@@ -99,6 +101,7 @@
     "raw_text": "Raw Text"
   },
   "match": {
+    "subtitle": "Run the ranking engine against an open role",
     "start": "Start Matching",
     "select_jd": "Select Job",
     "results": "Match Results",
