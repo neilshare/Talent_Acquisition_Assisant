@@ -16,3 +16,7 @@ export function getResume(id: string, showPii = false): Promise<ResumeDetail> {
 export function updateResumeStatus(id: string, status: string): Promise<{ resume_id: string; status: string }> {
   return apiClient.patch<{ resume_id: string; status: string }>(`/resumes/${id}/status`, { status });
 }
+
+export function deleteResume(id: string): Promise<{ deleted: string }> {
+  return apiClient.delete<{ deleted: string }>(`/resumes/${id}`);
+}

@@ -22,7 +22,7 @@ import { SkillBadge } from "../../components/shared/SkillBadge";
 import { StatusBadge } from "../../components/shared/StatusBadge";
 import { GradientButton } from "../../components/shared/GradientButton";
 import { useQuery } from "../../hooks/useApi";
-import { listResumes, getResume, uploadResume, updateResumeStatus } from "../../api/resumes";
+import { listResumes, getResume, uploadResume, updateResumeStatus, deleteResume } from "../../api/resumes";
 import { listJDs } from "../../api/jds";
 import { createCandidateOutcome } from "../../api/outcomes";
 import type { CandidateOutcome, ResumeBrief, ResumeDetail } from "../../api/types";
@@ -51,6 +51,8 @@ export function ResumePage() {
   const [outcomeReason, setOutcomeReason] = useState("");
   const [outcomeSaving, setOutcomeSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
 
   const handleBulkUpload = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -90,7 +92,7 @@ export function ResumePage() {
 
   const openDetail = async (resume: ResumeBrief) => {
     try {
-      const full = await getResume(resume.id);
+      const full = await getResume(resume.id, true);
       setDetail(full);
     } catch {
       notifications.show({ message: t("common.error"), color: "red" });
@@ -130,6 +132,42 @@ export function ResumePage() {
       notifications.show({ message: t("common.error"), color: "red" });
     }
     setOutcomeSaving(false);
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.size === 0) return;
+    setDeleting(true);
+    const ids = Array.from(selectedIds);
+    let failed = 0;
+    for (const id of ids) {
+      try {
+        await deleteResume(id);
+      } catch {
+        failed++;
+      }
+    }
+    setDeleting(false);
+    setSelectedIds(new Set());
+    notifications.show({
+      message: t("resume.upload_result", { success: ids.length - failed, fail: failed }),
+      color: failed > 0 ? "orange" : "cyan",
+    });
+    refresh();
+    if (detail && ids.includes(detail.id)) setDetail(null);
+  };
+
+  const handleSingleDelete = async () => {
+    if (!detail) return;
+    setDeleting(true);
+    try {
+      await deleteResume(detail.id);
+      notifications.show({ message: t("common.success"), color: "cyan" });
+      setDetail(null);
+      refresh();
+    } catch {
+      notifications.show({ message: t("common.error"), color: "red" });
+    }
+    setDeleting(false);
   };
 
   const columns: Column<ResumeBrief>[] = [
@@ -193,9 +231,16 @@ export function ResumePage() {
         title={t("resume.list_title")}
         subtitle={t("resume.subtitle") || "Review resumes, update outcomes, and track status changes."}
         actions={
-          <GradientButton onClick={() => fileInputRef.current?.click()} loading={uploading}>
-            {uploading ? t("resume.upload_progress") : t("resume.bulk_upload")}
-          </GradientButton>
+          <Group>
+            {selectedIds.size > 0 && (
+              <Button color="red" onClick={handleBulkDelete} loading={deleting} size="sm">
+                {t("resume.delete_selected")} ({selectedIds.size})
+              </Button>
+            )}
+            <GradientButton onClick={() => fileInputRef.current?.click()} loading={uploading}>
+              {uploading ? t("resume.upload_progress") : t("resume.bulk_upload")}
+            </GradientButton>
+          </Group>
         }
       />
 
@@ -235,6 +280,10 @@ export function ResumePage() {
         loading={loading}
         onRowClick={openDetail}
         rowKey={(r) => r.id}
+        selectable
+        selectedIds={selectedIds}
+        onSelectionChange={setSelectedIds}
+        getRowId={(r) => r.id}
         emptyState={
           <EmptyState
             title={t("resume.empty")}
@@ -306,6 +355,26 @@ export function ResumePage() {
               </div>
             )}
 
+            {detail.raw_text && (
+              <Paper withBorder radius="lg" p="md">
+                <Text size="sm" c="gray.5" tt="uppercase" fw={700} mb="xs">
+                  {t("resume.raw_text")}
+                </Text>
+                <Text
+                  size="sm"
+                  c="gray.3"
+                  style={{
+                    maxHeight: 200,
+                    overflowY: "auto",
+                    whiteSpace: "pre-wrap",
+                    wordBreak: "break-word",
+                  }}
+                >
+                  {detail.raw_text.slice(0, 3000)}
+                </Text>
+              </Paper>
+            )}
+
             <Card withBorder p="md" radius="lg">
               <Stack gap="xs">
                 <Text size="md" fw={700}>
@@ -361,6 +430,9 @@ export function ResumePage() {
                   {t("resume.mark_candidate")}
                 </Button>
               )}
+              <Button color="red" variant="subtle" onClick={handleSingleDelete} loading={deleting}>
+                {t("resume.delete")}
+              </Button>
             </Group>
           </Stack>
         )}

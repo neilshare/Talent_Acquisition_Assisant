@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { Badge, Modal, Text, Stack, Group, Paper, SimpleGrid } from "@mantine/core";
+import { Badge, Modal, Text, Stack, Group, Paper, SimpleGrid, TextInput, Textarea, Button } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shared/PageHeader";
 import { DataTable, type Column } from "../../components/shared/DataTable";
 import { EmptyState } from "../../components/shared/EmptyState";
 import { GradientButton } from "../../components/shared/GradientButton";
-import { useQuery } from "../../hooks/useApi";
-import { listJDs, getJD } from "../../api/jds";
+import { useQuery, useMutation } from "../../hooks/useApi";
+import { listJDs, getJD, updateJD } from "../../api/jds";
 import type { JDResponse } from "../../api/types";
 import { JDCreateModal } from "./JDCreateModal";
 
@@ -16,6 +16,12 @@ export function JDPage() {
   const { data: jds, loading, refresh } = useQuery(() => listJDs("open"));
   const [createOpen, setCreateOpen] = useState(false);
   const [detail, setDetail] = useState<JDResponse | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDepartment, setEditDepartment] = useState("");
+  const [editLocation, setEditLocation] = useState("");
+  const [editRawText, setEditRawText] = useState("");
+  const { execute: executeUpdate, loading: updating } = useMutation(updateJD);
 
   const openDetail = async (jd: JDResponse) => {
     try {
@@ -23,6 +29,37 @@ export function JDPage() {
       setDetail(full);
     } catch {
       setDetail(jd);
+    }
+  };
+
+  const startEditing = () => {
+    if (!detail) return;
+    setEditTitle(detail.title);
+    setEditDepartment(detail.department);
+    setEditLocation(detail.location);
+    setEditRawText(detail.raw_text);
+    setEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    setEditing(false);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!detail) return;
+    try {
+      const updated = await executeUpdate(detail.id, {
+        title: editTitle,
+        department: editDepartment,
+        location: editLocation,
+        raw_text: editRawText,
+      });
+      setDetail(updated);
+      setEditing(false);
+      refresh();
+      notifications.show({ message: t("common.success"), color: "cyan" });
+    } catch {
+      // error handled by hook
     }
   };
 
@@ -76,11 +113,14 @@ export function JDPage() {
 
       <Modal
         opened={!!detail}
-        onClose={() => setDetail(null)}
-        title={t("jd.detail")}
+        onClose={() => {
+          setDetail(null);
+          setEditing(false);
+        }}
+        title={editing ? t("jd.edit_title") : t("jd.detail")}
         size="lg"
       >
-        {detail && (
+        {detail && !editing && (
           <Stack gap="md">
             <Paper withBorder radius="lg" p="md">
               <Group justify="space-between" align="flex-start">
@@ -92,9 +132,14 @@ export function JDPage() {
                     {detail.department} · {detail.location}
                   </Text>
                 </Stack>
-                <Badge color="cyan" variant="filled" size="md">
-                  {t("jd.status_open")}
-                </Badge>
+                <Group>
+                  <Button variant="outline" color="cyan" size="sm" onClick={startEditing}>
+                    {t("jd.edit")}
+                  </Button>
+                  <Badge color="cyan" variant="filled" size="md">
+                    {t("jd.status_open")}
+                  </Badge>
+                </Group>
               </Group>
             </Paper>
 
@@ -141,6 +186,43 @@ export function JDPage() {
                 )}
               </Stack>
             )}
+          </Stack>
+        )}
+
+        {detail && editing && (
+          <Stack gap="md">
+            <TextInput
+              label={t("jd.title")}
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+              required
+            />
+            <TextInput
+              label={t("jd.department")}
+              value={editDepartment}
+              onChange={(e) => setEditDepartment(e.target.value)}
+            />
+            <TextInput
+              label={t("jd.location")}
+              value={editLocation}
+              onChange={(e) => setEditLocation(e.target.value)}
+            />
+            <Textarea
+              label={t("jd.raw_text")}
+              value={editRawText}
+              onChange={(e) => setEditRawText(e.target.value)}
+              minRows={8}
+              autosize
+              required
+            />
+            <Group>
+              <GradientButton onClick={handleSaveEdit} loading={updating} disabled={!editTitle || !editRawText}>
+                {t("common.save")}
+              </GradientButton>
+              <Button variant="subtle" color="gray" onClick={handleCancelEdit}>
+                {t("common.cancel")}
+              </Button>
+            </Group>
           </Stack>
         )}
       </Modal>

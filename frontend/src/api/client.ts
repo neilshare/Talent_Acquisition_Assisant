@@ -45,6 +45,9 @@ export const apiClient = {
       body: JSON.stringify(data),
     });
   },
+  delete<T>(path: string): Promise<T> {
+    return request<T>(buildUrl(path), { method: "DELETE" });
+  },
   upload<T>(path: string, file: File): Promise<T> {
     const form = new FormData();
     form.append("file", file);

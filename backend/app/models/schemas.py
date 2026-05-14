@@ -157,9 +157,17 @@ class JDCreateRequest(BaseModel):
     location: str = ""
 
 
+class JDUpdateRequest(BaseModel):
+    title: str | None = None
+    raw_text: str | None = None
+    department: str | None = None
+    location: str | None = None
+
+
 class JDResponse(BaseModel):
     id: UUID
     title: str
+    raw_text: str = ""
     department: str = ""
     location: str = ""
     status: str = "open"

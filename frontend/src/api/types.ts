@@ -51,6 +51,7 @@ export interface ParsedResume {
 export interface ResumeDetail {
   id: string;
   original_filename: string;
+  raw_text: string;
   structured_data: ParsedResume | null;
   status: string;
   parse_confidence: number | null;
@@ -94,6 +95,7 @@ export interface ParsedJD {
 export interface JDResponse {
   id: string;
   title: string;
+  raw_text: string;
   department: string;
   location: string;
   status: string;

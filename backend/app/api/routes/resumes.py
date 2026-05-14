@@ -199,6 +199,25 @@ async def get_resume(
     return detail
 
 
+@router.delete("/{resume_id}")
+async def delete_resume(
+    resume_id: UUID,
+    session: AsyncSession = Depends(get_session),
+    _: bool = Depends(require_auth),
+):
+    """删除简历及其关联数据（PII、chunks、outcomes）"""
+    result = await session.execute(
+        select(Resume).where(Resume.id == resume_id)
+    )
+    resume = result.scalar_one_or_none()
+    if not resume:
+        raise HTTPException(404, "简历不存在")
+
+    await session.delete(resume)
+    await session.commit()
+    return {"deleted": str(resume_id)}
+
+
 @router.patch("/{resume_id}/status")
 async def update_resume_status(
     resume_id: UUID,
