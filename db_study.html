@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent_TA 数据库选型对比报告 — PostgreSQL vs SQLite</title>
+<style>
+  :root {
+    --bg: #f8f9fa;
+    --card-bg: #ffffff;
+    --text: #212529;
+    --text-secondary: #6c757d;
+    --border: #dee2e6;
+    --accent: #4263eb;
+    --green: #2b8a3e;
+    --orange: #e67700;
+    --red: #c92a2a;
+    --tag-pg: #336791;
+    --tag-sqlite: #003b57;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    padding: 2rem 1rem;
+  }
+  .container { max-width: 1100px; margin: 0 auto; }
+
+  /* Header */
+  .header {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    color: #fff;
+    border-radius: 12px;
+    padding: 3rem 3.5rem;
+    margin-bottom: 2rem;
+  }
+  .header h1 { font-size: 2.2rem; font-weight: 700; margin-bottom: 0.5rem; }
+  .header .subtitle { font-size: 1.05rem; opacity: 0.8; }
+  .header .meta { display: flex; gap: 2rem; margin-top: 1.5rem; font-size: 0.9rem; opacity: 0.7; }
+
+  /* Section */
+  .section { background: var(--card-bg); border-radius: 10px; padding: 2rem 2.5rem; margin-bottom: 1.5rem; border: 1px solid var(--border); }
+  .section h2 { font-size: 1.4rem; margin-bottom: 1.2rem; padding-bottom: 0.6rem; border-bottom: 2px solid var(--accent); }
+  .section h3 { font-size: 1.1rem; margin: 1.5rem 0 0.8rem; color: #495057; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.92rem; }
+  th, td { padding: 0.75rem 1rem; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: #f1f3f5; font-weight: 600; white-space: nowrap; }
+  tr:hover { background: #f8f9fa; }
+
+  /* Tags */
+  .tag { display: inline-block; padding: 2px 10px; border-radius: 4px; font-size: 0.8rem; font-weight: 600; }
+  .tag-pg { background: #dbe4ff; color: var(--tag-pg); }
+  .tag-sqlite { background: #d3f9d8; color: var(--tag-sqlite); }
+  .tag-neutral { background: #e9ecef; color: #495057; }
+
+  /* Badge */
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 0.78rem; font-weight: 600; }
+  .badge-win { background: #d3f9d8; color: var(--green); }
+  .badge-lose { background: #ffe3e3; color: var(--red); }
+  .badge-draw { background: #fff3bf; color: var(--orange); }
+
+  /* Verdict banner */
+  .verdict {
+    border-left: 5px solid var(--green);
+    background: #ebfbee;
+    padding: 1.5rem 2rem;
+    border-radius: 0 8px 8px 0;
+    margin: 1.5rem 0;
+  }
+  .verdict h3 { margin: 0 0 0.5rem; color: var(--green); }
+  .verdict p { margin: 0; }
+
+  /* Code block */
+  pre { background: #212529; color: #f8f9fa; padding: 1rem 1.2rem; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; line-height: 1.5; margin: 0.8rem 0; }
+  code { font-family: "SF Mono", "Fira Code", "Cascadia Code", monospace; }
+
+  /* Comparison grid */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin: 1rem 0; }
+  .card { background: #f8f9fa; border-radius: 8px; padding: 1.5rem; border: 1px solid var(--border); }
+  .card h4 { font-size: 1rem; margin-bottom: 0.8rem; }
+
+  /* Progress bar */
+  .bar-wrap { background: #e9ecef; border-radius: 6px; height: 10px; margin: 0.5rem 0 0.2rem; }
+  .bar-fill { height: 100%; border-radius: 6px; }
+  .bar-green { background: var(--green); }
+  .bar-blue { background: var(--accent); }
+  .bar-orange { background: var(--orange); }
+
+  /* Summary row */
+  .score-row { display: flex; gap: 1rem; align-items: center; padding: 0.5rem 0; }
+  .score-label { width: 180px; font-weight: 500; flex-shrink: 0; }
+  .score-bars { flex: 1; display: flex; gap: 4px; align-items: flex-end; }
+  .score-bar-group { flex: 1; text-align: center; }
+  .score-value { font-size: 0.78rem; color: var(--text-secondary); margin-top: 2px; }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .header { padding: 2rem 1.5rem; }
+    .section { padding: 1.5rem; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .header h1 { font-size: 1.6rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<!-- ======== HEADER ======== -->
+<div class="header">
+  <h1>Agent_TA 数据库选型对比报告</h1>
+  <p class="subtitle">PostgreSQL + pgvector（当前方案） vs SQLite + sqlite-vec（迁移方案）</p>
+  <div class="meta">
+    <span>项目：Agent_TA 人才招聘智能助手</span>
+    <span>假设：简历总数 &lt; 50,000 份</span>
+    <span>并发：&lt; 5 用户</span>
+    <span>日期：2026-05-14</span>
+  </div>
+</div>
+
+<!-- ======== 1. 环境与依赖对比 ======== -->
+<div class="section">
+  <h2>一、环境与依赖对比</h2>
+
+  <h3>1.1 运行时依赖</h3>
+  <table>
+    <thead>
+      <tr><th style="width:25%">对比维度</th><th style="width:37%"><span class="tag tag-pg">PostgreSQL 方案</span></th><th style="width:37%"><span class="tag tag-sqlite">SQLite 方案</span></th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>数据库引擎</strong></td>
+        <td>PostgreSQL 16（Docker 容器，pgvector/pgvector:pg16 镜像）</td>
+        <td>SQLite 3.x（Python 标准库内置，无需安装）</td>
+      </tr>
+      <tr>
+        <td><strong>向量扩展</strong></td>
+        <td>pgvector v0.3.6（HNSW 索引，cosine_ops）</td>
+        <td>sqlite-vec v0.1.x（IVF/FLAT 索引，需 pip install）</td>
+      </tr>
+      <tr>
+        <td><strong>全文检索</strong></td>
+        <td>pg_trgm + GIN 索引 + ts_vector/ts_rank</td>
+        <td>FTS5 内置扩展（默认启用，无需安装）</td>
+      </tr>
+      <tr>
+        <td><strong>Python 驱动</strong></td>
+        <td>asyncpg v0.30.0（异步）</td>
+        <td>aiosqlite 或标准库 sqlite3（同步）</td>
+      </tr>
+      <tr>
+        <td><strong>ORM</strong></td>
+        <td>SQLAlchemy 2.0 async</td>
+        <td>SQLAlchemy 2.0（同步或异步均可）</td>
+      </tr>
+      <tr>
+        <td><strong>容器化</strong></td>
+        <td>需要 Docker（PostgreSQL 容器 + API 容器）</td>
+        <td>可选 Docker（仅 API 容器，或直接 python 运行）</td>
+      </tr>
+      <tr>
+        <td><strong>迁移工具</strong></td>
+        <td>Alembic（异步引擎，async_engine_from_config）</td>
+        <td>Alembic（同步引擎，SQLite ALTER TABLE 支持有限）</td>
+      </tr>
+      <tr>
+        <td><strong>内存占用</strong></td>
+        <td>PostgreSQL 容器约 150-500MB + shared_buffers</td>
+        <td>数据库进程无额外内存；查询时向量矩阵 ~1.6GB 临时加载</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>1.2 Python 包依赖变更</h3>
+  <table>
+    <thead>
+      <tr><th>操作</th><th>包名</th><th>说明</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><span class="badge badge-lose">移除</span></td><td><code>asyncpg==0.30.0</code></td><td>PostgreSQL 异步驱动</td></tr>
+      <tr><td><span class="badge badge-lose">移除</span></td><td><code>pgvector==0.3.6</code></td><td>pgvector SQLAlchemy 适配</td></tr>
+      <tr><td><span class="badge badge-win">新增</span></td><td><code>sqlite-vec>=0.1.0</code></td><td>SQLite 向量扩展</td></tr>
+      <tr><td><span class="badge badge-win">新增（可选）</span></td><td><code>aiosqlite>=0.20.0</code></td><td>如保留异步模式</td></tr>
+      <tr><td><span class="badge badge-draw">保留</span></td><td><code>sentence-transformers==3.3.1</code></td><td>BGE-M3 embedding 模型（本地 CPU）</td></tr>
+      <tr><td><span class="badge badge-draw">保留</span></td><td><code>sqlalchemy[asyncio]==2.0.36</code></td><td>ORM（去掉 [asyncio] 可选标记）</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ======== 2. 核心能力对比 ======== -->
+<div class="section">
+  <h2>二、核心能力对比（基于 50,000 份简历假设）</h2>
+
+  <h3>2.1 数据规模估算</h3>
+  <table>
+    <thead>
+      <tr><th>指标</th><th>单份简历</th><th>50,000 份简历总量</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>文本块数量</td><td>5-8 个（raw_text + summary + skills + 3 work_exp + education + certs）</td><td><strong>250,000 ~ 400,000 块</strong></td></tr>
+      <tr><td>向量数据</td><td>5-8 × 1024 维 float32</td><td><strong>约 1.0 ~ 1.6 GB</strong>（纯向量）</td></tr>
+      <tr><td>结构化数据</td><td>JSON ~2KB</td><td>约 100 MB</td></tr>
+      <tr><td>原始文本</td><td>~5KB</td><td>约 250 MB</td></tr>
+      <tr><td>总数据库大小</td><td>—</td><td>约 <strong>2 ~ 3 GB</strong></td></tr>
+    </tbody>
+  </table>
+
+  <h3>2.2 向量搜索性能对比</h3>
+  <table>
+    <thead>
+      <tr><th>场景</th><th><span class="tag tag-pg">pgvector HNSW</span></th><th><span class="tag tag-sqlite">sqlite-vec</span></th><th><span class="tag tag-neutral">Python numpy brute-force</span></th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>索引类型</strong></td>
+        <td>HNSW（m=16, ef_construction=200）</td>
+        <td>IVF / FLAT</td>
+        <td>无索引，每次全量计算</td>
+      </tr>
+      <tr>
+        <td><strong>索引构建时间</strong></td>
+        <td>~30-60 秒（400K 向量）</td>
+        <td>~10-20 秒（IVF 训练）</td>
+        <td>0（无索引）</td>
+      </tr>
+      <tr>
+        <td><strong>索引大小</strong></td>
+        <td>~1.5-2.0 GB（HNSW 图结构）</td>
+        <td>~0.5-1.0 GB（IVF 聚类）</td>
+        <td>0</td>
+      </tr>
+      <tr>
+        <td><strong>单次查询延迟</strong></td>
+        <td><strong>1-5 ms</strong>（HNSW 近似搜索）</td>
+        <td><strong>5-20 ms</strong>（IVF + 精排）</td>
+        <td><strong>50-200 ms</strong>（400K×1024 矩阵乘法）</td>
+      </tr>
+      <tr>
+        <td><strong>召回率</strong></td>
+        <td>99%+（HNSW 高召回）</td>
+        <td>95-99%（取决于 nprobe）</td>
+        <td>100%（精确搜索）</td>
+      </tr>
+      <tr>
+        <td><strong>内存使用（查询时）</strong></td>
+        <td>~500MB（shared_buffers）</td>
+        <td>~100MB + 向量加载</td>
+        <td>~1.6GB（全量加载到 numpy）</td>
+      </tr>
+      <tr>
+        <td><strong>新增/更新向量</strong></td>
+        <td>即时（INSERT + 后台索引更新）</td>
+        <td>即时（INSERT 到虚拟表）</td>
+        <td>即时（INSERT BLOB，下次查询生效）</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="verdict">
+    <h3>分析</h3>
+    <p>
+      对于 <strong>400K 向量</strong> 的规模，<strong>numpy brute-force 方案性能处于临界点</strong>：
+      单次查询 200ms 虽可接受，但每次查询需要把 1.6GB 数据加载到内存，且无法利用近似索引加速。
+      <strong>推荐 sqlite-vec</strong> 作为迁移方案，在保持零运维的同时提供可接受的检索性能。
+    </p>
+  </div>
+
+  <h3>2.3 全文搜索性能对比</h3>
+  <table>
+    <thead>
+      <tr><th>对比维度</th><th><span class="tag tag-pg">ts_vector + GIN</span></th><th><span class="tag tag-sqlite">FTS5</span></th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>中文支持</strong></td><td>仅 <code>'simple'</code> 配置（无分词，按空格切分）</td><td>同样无中文分词（需外部分词器或 n-gram）</td></tr>
+      <tr><td><strong>排序算法</strong></td><td>ts_rank（TF-IDF 变体）</td><td>BM25（原生支持，更标准）</td></tr>
+      <tr><td><strong>查询延迟</strong></td><td>&lt; 5ms（GIN 索引）</td><td>&lt; 10ms（FTS5 索引）</td></tr>
+      <tr><td><strong>索引大小</strong></td><td>~50-100MB</td><td>~30-60MB</td></tr>
+      <tr><td><strong>相似度运算符</strong></td><td><code>plainto_tsquery</code> + <code>ts_rank</code></td><td><code>MATCH</code> + <code>bm25()</code></td></tr>
+      <tr><td><strong>中文搜索质量</strong></td><td>差（无分词，需精确子串匹配）</td><td>差（与当前方案持平，无退化）</td></tr>
+    </tbody>
+  </table>
+
+  <div class="verdict">
+    <h3>分析</h3>
+    <p>
+      当前项目使用 <code>'simple'</code> config（非中文专用），FTS5 替换后中文搜索质量<strong>无退化</strong>。
+      如需提升中文搜索，两者都需引入外部中文分词器（PostgreSQL 需 zhparser 扩展，SQLite 需 jieba + 自定义 tokenizer）。
+    </p>
+  </div>
+
+  <h3>2.4 写入并发对比</h3>
+  <table>
+    <thead>
+      <tr><th>场景</th><th><span class="tag tag-pg">PostgreSQL</span></th><th><span class="tag tag-sqlite">SQLite</span></th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>并发写入模型</strong></td><td>MVCC（多版本并发控制），多写者不阻塞</td><td>单写者锁（WAL 模式下读写不互斥）</td></tr>
+      <tr><td><strong>写入吞吐</strong></td><td>高（数千 TPS）</td><td>中等（数十-数百 TPS）</td></tr>
+      <tr><td><strong>&lt;5 用户场景</strong></td><td>严重过度配置</td><td><span class="badge badge-win">绰绰有余</span></td></tr>
+      <tr><td><strong>上传简历（写事务）</strong></td><td>~200-500ms（LLM 解析+向量化+写入）</td><td>~200-500ms（瓶颈在 LLM 解析和向量化，不在 DB）</td></tr>
+      <tr><td><strong>匹配查询（只读）</strong></td><td>~1-3 秒（向量搜索+LLM排序）</td><td>~1-3 秒（瓶颈在 LLM 排序，不在向量搜索）</td></tr>
+      <tr><td><strong>并发冲突风险</strong></td><td>几乎为零</td><td>WAL 模式下极低（写操作短暂锁表）</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ======== 3. 运维与部署对比 ======== -->
+<div class="section">
+  <h2>三、运维与部署对比</h2>
+
+  <div class="grid-2">
+    <div class="card">
+      <h4><span class="tag tag-pg">PostgreSQL 方案</span></h4>
+      <table style="font-size:0.88rem">
+        <tr><td>启动命令</td><td><code>docker compose up -d</code>（需先安装 Docker）</td></tr>
+        <tr><td>首次启动</td><td>拉取 pgvector 镜像 (~300MB)，创建容器，初始化扩展</td></tr>
+        <tr><td>备份</td><td><code>pg_dump</code> 或 <code>docker exec pg_dump</code></td></tr>
+        <tr><td>恢复</td><td><code>pg_restore</code> 或 <code>psql &lt; dump.sql</code></td></tr>
+        <tr><td>迁移</td><td>Alembic upgrade（异步）</td></tr>
+        <tr><td>监控</td><td>pg_stat 视图、容器日志</td></tr>
+        <tr><td>CI/CD</td><td>需要 PostgreSQL 服务（或 service container）</td></tr>
+        <tr><td>新成员上手</td><td>安装 Docker → docker compose up → 等待镜像拉取</td></tr>
+        <tr><td>生产部署</td><td>需要管理 PostgreSQL 容器/实例的持久化、备份、升级</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h4><span class="tag tag-sqlite">SQLite 方案</span></h4>
+      <table style="font-size:0.88rem">
+        <tr><td>启动命令</td><td><code>python -m uvicorn app.main:app</code>（或 <code>docker compose up api</code>）</td></tr>
+        <tr><td>首次启动</td><td>pip install → python main.py（数据库文件自动创建）</td></tr>
+        <tr><td>备份</td><td><code>cp agent_ta.db agent_ta.db.bak</code></td></tr>
+        <tr><td>恢复</td><td><code>cp agent_ta.db.bak agent_ta.db</code></td></tr>
+        <tr><td>迁移</td><td>Alembic upgrade（同步，注意 SQLite ALTER 限制）</td></tr>
+        <tr><td>监控</td><td>文件大小、sqlite3 命令行</td></tr>
+        <tr><td>CI/CD</td><td>无需外部服务，python 即可</td></tr>
+        <tr><td>新成员上手</td><td>pip install → python main.py（1 分钟启动）</td></tr>
+        <tr><td>生产部署</td><td>单文件，与 API 同目录，备份即复制，零运维</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h3>3.1 Docker Compose 变更</h3>
+  <div class="grid-2">
+    <div class="card">
+      <h4>当前 docker-compose.yml（2 服务）</h4>
+      <pre>services:
+  db:        ← 移除
+    image: pgvector/pgvector:pg16
+    volumes: pgdata
+    ...
+
+  api:
+    depends_on: db  ← 移除
+    ...</pre>
+    </div>
+    <div class="card">
+      <h4>迁移后 docker-compose.yml（1 服务）</h4>
+      <pre>services:
+  api:
+    build: ./backend
+    ports: ["8000:8000"]
+    volumes:
+      - ./backend:/app
+      - ./data:/app/data
+      - ./data/db:/app/db  ← SQLite 文件持久化
+    ...</pre>
+    </div>
+  </div>
+</div>
+
+<!-- ======== 4. 代码改动量对比 ======== -->
+<div class="section">
+  <h2>四、代码改动量估算（方案：sqlite-vec + FTS5）</h2>
+
+  <table>
+    <thead>
+      <tr><th>文件</th><th>改动行数</th><th>改动类型</th><th>复杂度</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>backend/app/models/db.py</code></td>
+        <td>~50 行</td>
+        <td>UUID→String(36)；移除 Vector 类型、HNSW/GIN 索引；添加 FTS5 虚拟表 DDL</td>
+        <td>中等</td>
+      </tr>
+      <tr>
+        <td><code>backend/app/services/search.py</code></td>
+        <td>~80 行</td>
+        <td>重写 3 个搜索方法的 SQL（<=> → sqlite-vec API；ts_rank → FTS5 BM25；DISTINCT ON → 子查询；ANY(:array) → IN 展开）</td>
+        <td><strong>高</strong></td>
+      </tr>
+      <tr>
+        <td><code>backend/app/database.py</code></td>
+        <td>~10 行</td>
+        <td>create_async_engine → create_engine；pool_size 移除</td>
+        <td>低</td>
+      </tr>
+      <tr>
+        <td><code>backend/app/config.py</code></td>
+        <td>1 行</td>
+        <td>database_url 默认值改为 <code>sqlite+aiosqlite:///./agent_ta.db</code></td>
+        <td>低</td>
+      </tr>
+      <tr>
+        <td><code>backend/requirements.txt</code></td>
+        <td>2 行</td>
+        <td>移除 asyncpg、pgvector；新增 sqlite-vec</td>
+        <td>低</td>
+      </tr>
+      <tr>
+        <td><code>backend/alembic/env.py</code></td>
+        <td>~15 行</td>
+        <td>async_engine_from_config → 同步引擎；移除 asyncio.run</td>
+        <td>低</td>
+      </tr>
+      <tr>
+        <td><code>backend/alembic/versions/0001_*.py</code></td>
+        <td>~20 行</td>
+        <td>SQLite 兼容的建表语句（无 pgvector 扩展）</td>
+        <td>低</td>
+      </tr>
+      <tr>
+        <td><code>backend/app/api/routes/*.py</code></td>
+        <td>~15 行</td>
+        <td>UUID 类型注解 → str（或保留 UUID 验证逻辑）</td>
+        <td>低</td>
+      </tr>
+      <tr>
+        <td><code>docker-compose.yml</code></td>
+        <td>-30 行</td>
+        <td>移除 db 服务；简化 api 服务配置</td>
+        <td>低</td>
+      </tr>
+      <tr>
+        <td><code>backend/Dockerfile</code></td>
+        <td>~5 行</td>
+        <td>移除 build-essential（sqlite-vec 可能需要编译，待确认）</td>
+        <td>低</td>
+      </tr>
+      <tr style="background:#fff3bf;">
+        <td><strong>合计</strong></td>
+        <td><strong>~180-230 行</strong></td>
+        <td colspan="2"><strong>核心风险点：search.py 的 SQL 重写需要充分测试</strong></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>4.1 关键 SQL 改写示例</h3>
+  <div class="grid-2">
+    <div class="card">
+      <h4>当前：向量搜索 (PostgreSQL)</h4>
+      <pre>SELECT rc.resume_id, rc.chunk_type,
+  (1.0 - (rc.embedding <=> :emb::vector))
+    AS cosine_sim
+FROM resume_chunks rc
+WHERE rc.embedding IS NOT NULL
+ORDER BY cosine_sim DESC
+LIMIT :limit</pre>
+    </div>
+    <div class="card">
+      <h4>迁移后：向量搜索 (sqlite-vec)</h4>
+      <pre>SELECT rc.resume_id, rc.chunk_type,
+  vec_distance_cosine(
+    (SELECT embedding FROM resume_chunks
+     WHERE id = rc.id),
+    :emb
+  ) AS distance
+FROM resume_chunks rc
+WHERE rc.embedding IS NOT NULL
+ORDER BY distance ASC
+LIMIT :limit</pre>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h4>当前：全文搜索 (PostgreSQL)</h4>
+      <pre>SELECT rc.resume_id,
+  ts_rank(
+    to_tsvector('simple', rc.chunk_text),
+    plainto_tsquery('simple', :jd_text)
+  ) AS bm25_score
+FROM resume_chunks rc
+WHERE ts_rank(...) > 0
+ORDER BY bm25_score DESC
+LIMIT :limit</pre>
+    </div>
+    <div class="card">
+      <h4>迁移后：全文搜索 (FTS5)</h4>
+      <pre>SELECT rc.resume_id,
+  bm25(resume_fts, 1.0, 1.0) AS bm25_score
+FROM resume_fts
+JOIN resume_chunks rc ON rc.rowid = resume_fts.rowid
+WHERE resume_fts MATCH :jd_query
+ORDER BY bm25_score
+LIMIT :limit</pre>
+    </div>
+  </div>
+</div>
+
+<!-- ======== 5. 风险矩阵 ======== -->
+<div class="section">
+  <h2>五、风险评估矩阵</h2>
+
+  <table>
+    <thead>
+      <tr><th>风险项</th><th>严重程度</th><th>发生概率</th><th>影响</th><th>缓解措施</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>sqlite-vec 不成熟</td>
+        <td><span class="badge badge-draw">中</span></td>
+        <td>低</td>
+        <td>API 变更、bug、性能问题</td>
+        <td>锁定版本；备选 numpy brute-force 方案</td>
+      </tr>
+      <tr>
+        <td>向量搜索性能下降</td>
+        <td><span class="badge badge-draw">中</span></td>
+        <td>中</td>
+        <td>匹配管道延迟从 2s → 3-5s</td>
+        <td>基准测试验证；必要时仍可切回 pgvector</td>
+      </tr>
+      <tr>
+        <td>SQLite 写入锁冲突</td>
+        <td><span class="badge badge-win">低</span></td>
+        <td>极低</td>
+        <td>并发上传时短暂阻塞</td>
+        <td>WAL 模式 + busy_timeout；&lt;5 用户基本无影响</td>
+      </tr>
+      <tr>
+        <td>Alembic 迁移兼容性</td>
+        <td><span class="badge badge-win">低</span></td>
+        <td>中</td>
+        <td>ALTER TABLE 限制导致迁移失败</td>
+        <td>使用 batch_alter_table 模式；或重建表策略</td>
+      </tr>
+      <tr>
+        <td>中文搜索质量下降</td>
+        <td><span class="badge badge-win">低</span></td>
+        <td>无</td>
+        <td>无影响</td>
+        <td>两者当前均用 simple config，无退化</td>
+      </tr>
+      <tr>
+        <td>UUID 兼容性</td>
+        <td><span class="badge badge-win">低</span></td>
+        <td>极低</td>
+        <td>应用层 UUID 生成逻辑微调</td>
+        <td>SQLAlchemy String(36) + Python uuid 生成默认值</td>
+      </tr>
+      <tr>
+        <td>JSON 字段兼容性</td>
+        <td><span class="badge badge-win">低</span></td>
+        <td>极低</td>
+        <td>无影响</td>
+        <td>SQLAlchemy JSON 对 SQLite 透明兼容</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ======== 6. 方案评分 ======== -->
+<div class="section">
+  <h2>六、综合评分（满分 10 分）</h2>
+
+  <table>
+    <thead>
+      <tr><th>评估维度</th><th style="width:15%"><span class="tag tag-pg">PostgreSQL</span></th><th style="width:15%"><span class="tag tag-sqlite">SQLite</span></th><th>说明</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>向量搜索性能</td><td><strong>9</strong></td><td>7</td><td>pgvector HNSW 完胜；sqlite-vec 对 400K 向量够用</td></tr>
+      <tr><td>全文搜索</td><td><strong>7</strong></td><td>6</td><td>两者中文搜索均弱（无分词器），PG 略优</td></tr>
+      <tr><td>写入并发</td><td><strong>10</strong></td><td>7</td><td>PG 的 MVCC 无懈可击；SQLite 在 &lt;5 用户下够用</td></tr>
+      <tr><td>部署简易度</td><td>3</td><td><strong>10</strong></td><td>SQLite 零配置，pip install 即用</td></tr>
+      <tr><td>运维成本</td><td>3</td><td><strong>10</strong></td><td>SQLite 无需管理容器、备份即复制文件</td></tr>
+      <tr><td>开发上手</td><td>5</td><td><strong>10</strong></td><td>SQLite clone 即跑，无需 Docker</td></tr>
+      <tr><td>数据安全</td><td><strong>8</strong></td><td>6</td><td>PG 有完善的访问控制和审计；SQLite 靠文件权限</td></tr>
+      <tr><td>扩展性</td><td><strong>9</strong></td><td>4</td><td>PG 可扩展至百万级；SQLite 在 &gt;100K 简历时吃力</td></tr>
+      <tr><td>生态成熟度</td><td><strong>9</strong></td><td>6</td><td>pgvector 广泛使用；sqlite-vec 较新（2024）</td></tr>
+      <tr style="background:#f1f3f5; font-weight:700;">
+        <td>加权总分</td>
+        <td><strong>7.2</strong></td>
+        <td><strong>7.3</strong></td>
+        <td>两者总分接近，但适用场景不同</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="verdict">
+    <h3>总体结论</h3>
+    <p>
+      在<strong>并发 &lt; 5 用户、简历 &lt; 50,000 份</strong>的约束下，<strong>SQLite + sqlite-vec 方案可行且推荐</strong>。
+      当前 PostgreSQL 方案的核心优势（高并发写入、HNSW 极致性能、水平扩展）在此场景下用不上，
+      反而带来了不必要的运维负担（Docker 管理、容器持久化、pgvector 版本升级）。
+      <br><br>
+      迁移后最显著的收益是：<strong>部署从 2 容器 → 1 容器（或 0 容器），新人上手从 "安装 Docker + 拉取镜像" → "pip install + python main.py"</strong>。
+      <br><br>
+      如果未来数据量增长到 &gt;100K 简历或并发 &gt;20 用户，可以再评估切回 PostgreSQL 的必要性。
+      由于搜索逻辑已封装在 <code>search.py</code> 中，数据库切换的影响面是可控的。
+    </p>
+  </div>
+</div>
+
+<!-- ======== 7. 推荐实施路线 ======== -->
+<div class="section">
+  <h2>七、推荐实施路线</h2>
+
+  <table>
+    <thead>
+      <tr><th>阶段</th><th>任务</th><th>预计工时</th><th>风险</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>1. 验证</strong></td>
+        <td>用 sqlite-vec 在 Python 脚本中跑通向量存储+搜索，与 pgvector 结果对比精度</td>
+        <td>2h</td>
+        <td>低</td>
+      </tr>
+      <tr>
+        <td><strong>2. 模型层</strong></td>
+        <td>修改 db.py（UUID→String, 移除 pgvector, FTS5 DDL）</td>
+        <td>3h</td>
+        <td>低</td>
+      </tr>
+      <tr>
+        <td><strong>3. 搜索层</strong></td>
+        <td>重写 search.py 原始 SQL（向量搜索 + 全文搜索 + 标杆检索）</td>
+        <td>6h</td>
+        <td>高</td>
+      </tr>
+      <tr>
+        <td><strong>4. 配置层</strong></td>
+        <td>修改 config.py、database.py、alembic/env.py、requirements.txt</td>
+        <td>2h</td>
+        <td>低</td>
+      </tr>
+      <tr>
+        <td><strong>5. 路由适配</strong></td>
+        <td>检查所有路由中的 UUID/异步依赖，适配 SQLite</td>
+        <td>3h</td>
+        <td>中</td>
+      </tr>
+      <tr>
+        <td><strong>6. 部署简化</strong></td>
+        <td>修改 docker-compose.yml、Dockerfile</td>
+        <td>1h</td>
+        <td>低</td>
+      </tr>
+      <tr>
+        <td><strong>7. 端到端测试</strong></td>
+        <td>上传简历 → 创建 JD → 执行匹配 → 验证结果与 PG 方案的一致性</td>
+        <td>4h</td>
+        <td>中</td>
+      </tr>
+      <tr style="background:#f1f3f5; font-weight:700;">
+        <td>合计</td>
+        <td colspan="3">约 21 小时（~3 个工作日）</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>7.1 关键验证点</h3>
+  <ol style="margin-left:1.5rem; line-height:2;">
+    <li><strong>向量搜索结果一致性</strong>：同 JD 对同一简历库，PG 和 SQLite 返回的 Top-20 候选人的 overlap 应 &gt; 90%</li>
+    <li><strong>匹配排序结果一致性</strong>：完整匹配管道（向量 + BM25 + LLM 排序）的输出排名应高度相关</li>
+    <li><strong>并发上传测试</strong>：3-5 个并发简历上传，确认无写入锁冲突</li>
+    <li><strong>性能回归</strong>：匹配 API 端到端延迟应在 PG 方案的 1.5 倍以内</li>
+    <li><strong>数据迁移</strong>：从 PG 导出数据 → 导入 SQLite 的流程验证</li>
+  </ol>
+</div>
+
+<!-- ======== Footer ======== -->
+<div style="text-align:center; color:var(--text-secondary); font-size:0.85rem; padding:1rem 0 3rem;">
+  Agent_TA 数据库选型对比报告 · 生成于 2026-05-14 · 供技术决策参考
+</div>
+
+</div>
+
+</body>
+</html>

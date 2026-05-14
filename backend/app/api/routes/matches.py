@@ -1,0 +1,415 @@
+"""Candidate matching API."""
+
+import json
+import logging
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import settings
+from app.database import get_session
+from app.middleware.auth import require_auth
+from app.models.db import JobDescription, MatchResult, Resume
+from app.models.schemas import CandidateMatchInfo, MatchRequest, MatchResponse
+from app.prompts.match_rank import SYSTEM_PROMPT, USER_MESSAGE_TEMPLATE
+from app.services.deepseek_client import deepseek
+from app.services.embedding import get_embedding_service
+from app.services.qualification import (
+    apply_gate_to_score,
+    decision_from_score,
+    evaluate_must_have_gates,
+)
+from app.services.search import get_search_service
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+
+@router.post("", response_model=MatchResponse)
+async def run_match(
+    req: MatchRequest,
+    session: AsyncSession = Depends(get_session),
+    _: bool = Depends(require_auth),
+):
+    result = await session.execute(
+        select(JobDescription).where(JobDescription.id == req.jd_id)
+    )
+    jd = result.scalar_one_or_none()
+    if not jd:
+        raise HTTPException(404, "JD not found")
+
+    jd_structured = jd.structured_data or {}
+    emb_svc = get_embedding_service()
+    search_svc = get_search_service(emb_svc)
+
+    jd_query_text = _build_jd_query_text(jd_structured, jd.raw_text)
+    jd_embedding = emb_svc.encode_single(jd_query_text)
+
+    candidates = await search_svc.search_candidates(session, jd_embedding, jd_query_text)
+    positive_benchmarks = await search_svc.search_outcome_benchmarks(
+        session, jd_embedding, ["hired"]
+    )
+    negative_benchmarks = await search_svc.search_outcome_benchmarks(
+        session, jd_embedding, ["rejected"]
+    )
+    benchmarks = positive_benchmarks + negative_benchmarks
+
+    candidate_ids = [UUID(c["resume_id"]) for c in candidates]
+    resume_map: dict[str, Resume] = {}
+    if candidate_ids:
+        resume_result = await session.execute(
+            select(Resume).where(Resume.id.in_(candidate_ids))
+        )
+        resume_map = {str(r.id): r for r in resume_result.scalars()}
+
+    candidates_for_llm = candidates[: min(len(candidates), settings.llm_rank_top_k)]
+    candidates_json, gate_map = _build_candidate_payload(
+        candidates_for_llm, resume_map, jd_structured
+    )
+
+    try:
+        llm_result = await deepseek.chat_json(
+            system_prompt=SYSTEM_PROMPT,
+            user_message=USER_MESSAGE_TEMPLATE.format(
+                jd_json=json.dumps(jd_structured, ensure_ascii=False, indent=2),
+                positive_benchmarks_json=json.dumps(
+                    _build_benchmark_payload(positive_benchmarks),
+                    ensure_ascii=False,
+                    indent=2,
+                ),
+                positive_benchmark_count=len(positive_benchmarks),
+                negative_benchmarks_json=json.dumps(
+                    _build_benchmark_payload(negative_benchmarks),
+                    ensure_ascii=False,
+                    indent=2,
+                ),
+                negative_benchmark_count=len(negative_benchmarks),
+                candidates_json=json.dumps(candidates_json, ensure_ascii=False, indent=2),
+            ),
+            max_tokens=8192,
+        )
+        ranked = llm_result.get("ranked_candidates", [])
+    except Exception as e:
+        logger.error("DeepSeek ranking failed: %s", e)
+        ranked = _build_fallback_ranking(candidates_for_llm)
+
+    ranked = _validate_and_repair_ranking(ranked, candidates_for_llm, gate_map)
+
+    match_result = MatchResult(
+        jd_id=req.jd_id,
+        benchmark_jd_ids=[b.get("jd_id") for b in benchmarks],
+        benchmark_resume_ids=[b.get("resume_id") for b in benchmarks],
+        ranked_results=ranked,
+    )
+    session.add(match_result)
+    await session.commit()
+
+    return _to_match_response(
+        match_result=match_result,
+        jd_title=jd.title,
+        benchmark_titles=[b.get("jd_title", "") for b in benchmarks],
+        positive_count=len(positive_benchmarks),
+        negative_count=len(negative_benchmarks),
+    )
+
+
+@router.get("", response_model=list[MatchResponse])
+async def list_matches(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    session: AsyncSession = Depends(get_session),
+):
+    offset = (page - 1) * page_size
+    result = await session.execute(
+        select(MatchResult)
+        .order_by(MatchResult.created_at.desc())
+        .offset(offset)
+        .limit(page_size)
+    )
+    match_results = result.scalars().all()
+
+    jd_ids = {mr.jd_id for mr in match_results}
+    for mr in match_results:
+        for bjd_id in mr.benchmark_jd_ids or []:
+            jd_ids.add(UUID(str(bjd_id)))
+
+    jd_map: dict[str, str] = {}
+    if jd_ids:
+        jd_result = await session.execute(
+            select(JobDescription.id, JobDescription.title).where(JobDescription.id.in_(list(jd_ids)))
+        )
+        jd_map = {str(row[0]): row[1] for row in jd_result.fetchall()}
+
+    responses = []
+    for mr in match_results:
+        benchmark_titles = [
+            jd_map[str(bjd_id)]
+            for bjd_id in (mr.benchmark_jd_ids or [])
+            if str(bjd_id) in jd_map
+        ]
+        responses.append(_to_match_response(
+            match_result=mr,
+            jd_title=jd_map.get(str(mr.jd_id), ""),
+            benchmark_titles=benchmark_titles,
+        ))
+
+    return responses
+
+
+@router.get("/{match_id}", response_model=MatchResponse)
+async def get_match_result(
+    match_id: UUID,
+    session: AsyncSession = Depends(get_session),
+):
+    result = await session.execute(
+        select(MatchResult).where(MatchResult.id == match_id)
+    )
+    mr = result.scalar_one_or_none()
+    if not mr:
+        raise HTTPException(404, "Match result not found")
+
+    jd_result = await session.execute(
+        select(JobDescription).where(JobDescription.id == mr.jd_id)
+    )
+    jd = jd_result.scalar_one_or_none()
+
+    benchmark_titles = []
+    if mr.benchmark_jd_ids:
+        bjd_result = await session.execute(
+            select(JobDescription.title).where(JobDescription.id.in_(mr.benchmark_jd_ids))
+        )
+        benchmark_titles = [row[0] for row in bjd_result.fetchall()]
+
+    return _to_match_response(
+        match_result=mr,
+        jd_title=jd.title if jd else "",
+        benchmark_titles=benchmark_titles,
+    )
+
+
+def _build_candidate_payload(
+    candidates: list[dict], resume_map: dict[str, Resume], jd_structured: dict
+) -> tuple[list[dict], dict[str, dict]]:
+    payload = []
+    gate_map = {}
+    for candidate in candidates:
+        rid = candidate["resume_id"]
+        resume = resume_map.get(rid)
+        parsed = resume.structured_data if resume and resume.structured_data else {}
+        gate_result = evaluate_must_have_gates(jd_structured, parsed)
+        gate_map[rid] = gate_result
+        payload.append({
+            "resume_id": rid,
+            "most_recent_title": parsed.get("most_recent_title", ""),
+            "total_years_experience": parsed.get("total_years_experience"),
+            "seniority_level": parsed.get("seniority_level", ""),
+            "skills": [s.get("name", "") for s in parsed.get("skills", [])],
+            "work_summary": _summarize_work(parsed),
+            "education": _summarize_education(parsed),
+            "certifications": parsed.get("certifications", []),
+            "languages": parsed.get("languages", []),
+            "industry_domains": parsed.get("industry_domains", []),
+            "location": parsed.get("location", ""),
+            "retrieval_score": round(float(candidate.get("score", 0)), 3),
+            "gate_result": gate_result,
+        })
+    return payload, gate_map
+
+
+def _build_benchmark_payload(benchmarks: list[dict]) -> list[dict]:
+    payload = []
+    for benchmark in benchmarks:
+        data = benchmark.get("structured_data") or {}
+        payload.append({
+            "jd_title": benchmark.get("jd_title", ""),
+            "outcome": benchmark.get("outcome", ""),
+            "reason": benchmark.get("reason", ""),
+            "decision_notes": benchmark.get("decision_notes", ""),
+            "most_recent_title": data.get("most_recent_title", ""),
+            "total_years_experience": data.get("total_years_experience"),
+            "seniority_level": data.get("seniority_level", ""),
+            "skills": [s.get("name", "") for s in data.get("skills", [])],
+            "work_summary": _summarize_work(data),
+            "education": _summarize_education(data),
+            "industry_domains": data.get("industry_domains", []),
+            "similarity": benchmark.get("similarity", 0),
+        })
+    return payload
+
+
+def _build_fallback_ranking(candidates: list[dict]) -> list[dict]:
+    return [
+        {
+            "rank": i + 1,
+            "resume_id": c["resume_id"],
+            "overall_score": min(round(float(c.get("score", 0)) * 100), 100),
+            "decision": "borderline",
+            "decision_confidence": 0.3,
+            "must_have_pass": True,
+            "summary": f"Retrieval match score: {c.get('score', 0):.3f}. LLM ranking unavailable.",
+            "matched_skills": [],
+            "missing_skills": [],
+            "deal_breakers": [],
+            "strengths": [],
+            "gaps": [],
+            "similar_hired_patterns": [],
+            "similar_rejected_patterns": [],
+            "risk_flags": ["LLM ranking unavailable"],
+            "benchmark_comparison": "",
+        }
+        for i, c in enumerate(candidates)
+    ]
+
+
+def _validate_and_repair_ranking(
+    ranked: list[dict], candidates: list[dict], gate_map: dict[str, dict]
+) -> list[dict]:
+    valid_ids = {c["resume_id"] for c in candidates}
+    candidate_score = {c["resume_id"]: float(c.get("score", 0)) for c in candidates}
+    seen: set[str] = set()
+    cleaned: list[dict] = []
+
+    for item in ranked:
+        rid = str(item.get("resume_id", ""))
+        if not rid or rid not in valid_ids or rid in seen:
+            continue
+        seen.add(rid)
+        cleaned.append(_normalize_rank_item(item, rid, gate_map.get(rid, {}), candidate_score.get(rid, 0)))
+
+    for candidate in candidates:
+        rid = candidate["resume_id"]
+        if rid in seen:
+            continue
+        gate = gate_map.get(rid, {})
+        fallback = {
+            "resume_id": rid,
+            "overall_score": min(round(float(candidate.get("score", 0)) * 100), 100),
+            "summary": f"Retrieval match score: {candidate.get('score', 0):.3f}. LLM omitted this candidate.",
+            "matched_skills": [],
+            "missing_skills": [],
+            "deal_breakers": gate.get("failed_requirements", []),
+            "strengths": [],
+            "gaps": gate.get("failed_requirements", []),
+            "similar_hired_patterns": [],
+            "similar_rejected_patterns": [],
+            "risk_flags": ["LLM omitted this candidate"],
+            "benchmark_comparison": "",
+        }
+        cleaned.append(_normalize_rank_item(fallback, rid, gate, float(candidate.get("score", 0))))
+
+    cleaned.sort(key=lambda x: x["overall_score"], reverse=True)
+    for i, item in enumerate(cleaned):
+        item["rank"] = i + 1
+    return cleaned
+
+
+def _normalize_rank_item(item: dict, rid: str, gate: dict, retrieval_score: float) -> dict:
+    score = apply_gate_to_score(item.get("overall_score", retrieval_score * 100), gate)
+    must_have_pass = bool(gate.get("must_have_pass", item.get("must_have_pass", True)))
+    decision = item.get("decision") or decision_from_score(score, must_have_pass)
+    if decision not in {"qualified", "borderline", "not_qualified"}:
+        decision = decision_from_score(score, must_have_pass)
+    if not must_have_pass and decision == "qualified":
+        decision = decision_from_score(score, must_have_pass)
+
+    confidence = max(0.0, min(1.0, float(item.get("decision_confidence", 0.0))))
+    deal_breakers = list(item.get("deal_breakers") or [])
+    for failed in gate.get("failed_requirements", []):
+        if failed not in deal_breakers:
+            deal_breakers.append(failed)
+
+    return {
+        "rank": int(item.get("rank", 0) or 0),
+        "resume_id": rid,
+        "overall_score": score,
+        "decision": decision,
+        "decision_confidence": confidence,
+        "must_have_pass": must_have_pass,
+        "summary": item.get("summary", ""),
+        "matched_skills": item.get("matched_skills") or [],
+        "missing_skills": item.get("missing_skills") or [],
+        "deal_breakers": deal_breakers,
+        "strengths": item.get("strengths") or [],
+        "gaps": item.get("gaps") or [],
+        "similar_hired_patterns": item.get("similar_hired_patterns") or [],
+        "similar_rejected_patterns": item.get("similar_rejected_patterns") or [],
+        "risk_flags": item.get("risk_flags") or [],
+        "benchmark_comparison": item.get("benchmark_comparison", ""),
+    }
+
+
+def _to_match_response(
+    match_result: MatchResult,
+    jd_title: str,
+    benchmark_titles: list[str],
+    positive_count: int | None = None,
+    negative_count: int | None = None,
+) -> MatchResponse:
+    ranked = [
+        CandidateMatchInfo(**item)
+        for item in (match_result.ranked_results or [])
+    ]
+    benchmark_count = len(match_result.benchmark_resume_ids or [])
+    return MatchResponse(
+        match_id=match_result.id,
+        jd_id=match_result.jd_id,
+        jd_title=jd_title,
+        benchmark_jds=benchmark_titles,
+        benchmark_count=benchmark_count,
+        positive_benchmark_count=positive_count or 0,
+        negative_benchmark_count=negative_count or 0,
+        ranked_candidates=ranked,
+        created_at=match_result.created_at,
+    )
+
+
+def _build_jd_query_text(structured: dict, raw_text: str) -> str:
+    parts = []
+    if structured:
+        if structured.get("title"):
+            parts.append(structured["title"])
+        req_skills = [s.get("skill", "") for s in structured.get("required_skills", [])]
+        if req_skills:
+            parts.append("Required skills: " + ", ".join(req_skills))
+        pref_skills = [s.get("skill", "") for s in structured.get("preferred_skills", [])]
+        if pref_skills:
+            parts.append("Preferred skills: " + ", ".join(pref_skills))
+        responsibilities = structured.get("responsibilities_summary", [])
+        if responsibilities:
+            parts.append("Responsibilities: " + "; ".join(responsibilities[:5]))
+        if structured.get("industry_domain"):
+            parts.append(f"Industry: {structured['industry_domain']}")
+        education = structured.get("education_required", [])
+        if education:
+            edu_parts = []
+            for item in education[:3]:
+                if isinstance(item, dict):
+                    edu_parts.append(f"{item.get('degree', '')} {item.get('field', '')}".strip())
+                else:
+                    edu_parts.append(str(item))
+            parts.append("Education: " + ", ".join([p for p in edu_parts if p]))
+        languages = structured.get("language_requirements", [])
+        if languages:
+            parts.append("Languages: " + ", ".join(languages))
+    return "\n".join(parts) if parts else raw_text[:3000]
+
+
+def _summarize_work(parsed: dict) -> str:
+    experiences = parsed.get("work_experiences", [])
+    lines = []
+    for exp in experiences[:3]:
+        lines.append(
+            f"{exp.get('title', '')} @ {exp.get('company', '')} "
+            f"({exp.get('start_date', '')}-{exp.get('end_date', '')})"
+        )
+    return " | ".join(lines)
+
+
+def _summarize_education(parsed: dict) -> str:
+    education = parsed.get("education", [])
+    lines = []
+    for item in education[:2]:
+        lines.append(f"{item.get('degree', '')} from {item.get('school', '')}")
+    return " | ".join(lines)

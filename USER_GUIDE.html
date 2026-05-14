@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent_TA — HR 用户使用手册</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth;font-size:17px}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;
+    color:#1a1a2e;background:#f5f6fa;line-height:1.9
+  }
+  .wrapper{display:flex;max-width:1400px;margin:0 auto}
+  .sidebar{
+    width:240px;min-width:240px;position:sticky;top:0;height:100vh;
+    overflow-y:auto;background:linear-gradient(180deg,#1a1a2e 0%,#16213e 100%);
+    color:#ccc;padding:24px 18px;font-size:14px
+  }
+  .sidebar h2{
+    color:#fff;font-size:17px;margin-bottom:16px;padding-bottom:10px;
+    border-bottom:1px solid rgba(255,255,255,.15)
+  }
+  .sidebar a{
+    display:block;color:#a0a0c0;text-decoration:none;padding:5px 8px;
+    border-radius:4px;transition:all .15s
+  }
+  .sidebar a:hover{color:#fff;background:rgba(92,124,250,.3)}
+  .sidebar a.sub{padding-left:20px;font-size:13px}
+  .content{flex:1;min-width:0;padding:40px 48px;background:#fff;min-height:100vh}
+  @media(max-width:900px){
+    .sidebar{display:none}
+    .content{padding:24px 16px}
+  }
+  h1{font-size:2.2em;margin-bottom:8px;color:#0f3460}
+  h2{
+    font-size:1.5em;margin:48px 0 16px;padding-bottom:8px;
+    border-bottom:3px solid #5c7cfa;color:#0f3460
+  }
+  h3{font-size:1.2em;margin:32px 0 12px;color:#16213e}
+  h4{font-size:1.05em;margin:20px 0 8px;color:#333}
+  p{margin-bottom:12px}
+  a{color:#5c7cfa;text-decoration:none}
+  .cover{
+    background:linear-gradient(135deg,#0f3460 0%,#364fc7 50%,#5c7cfa 100%);
+    color:#fff;padding:60px 48px;border-radius:12px;margin-bottom:40px;
+    position:relative;overflow:hidden
+  }
+  .cover::after{
+    content:"";position:absolute;right:-30px;top:-30px;
+    width:260px;height:260px;border-radius:50%;
+    background:rgba(255,255,255,.08);pointer-events:none
+  }
+  .cover h1{font-size:2.8em;color:#fff;border:none;margin-bottom:8px}
+  .cover .sub{font-size:1.15em;color:rgba(255,255,255,.8);margin-bottom:20px}
+  .cover .tags{display:flex;flex-wrap:wrap;gap:8px}
+  .cover .tag{
+    background:rgba(255,255,255,.15);color:#e0e0ff;padding:5px 16px;
+    border-radius:20px;font-size:14px
+  }
+  .toc{background:#f0f4ff;padding:28px 32px;border-radius:8px;margin-bottom:40px}
+  .toc h3{margin-top:0;color:#364fc7}
+  .toc ol{columns:2;column-gap:32px;padding-left:20px}
+  .toc li{margin-bottom:5px;break-inside:avoid}
+  .toc a{color:#0f3460;font-weight:500}
+  @media(max-width:600px){.toc ol{columns:1}}
+  .card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;margin:20px 0}
+  .card{
+    background:#f8f9fc;border-radius:10px;padding:24px;border:1px solid #e0e4f0;
+    transition:box-shadow .2s,transform .15s
+  }
+  .card:hover{box-shadow:0 6px 20px rgba(92,124,250,.1);transform:translateY(-2px)}
+  .card h4{margin-top:0;color:#364fc7;font-size:1.1em}
+  .card p{font-size:.93em;color:#444}
+  .diagram-container{text-align:center;margin:24px 0;overflow-x:auto}
+  .diagram-container img{max-width:100%;height:auto;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.1)}
+  .diagram-caption{text-align:center;color:#888;font-size:14px;margin-top:8px}
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+  th,td{padding:10px 14px;border:1px solid #e0e4f0;text-align:left}
+  th{background:#f0f4ff;font-weight:600;color:#0f3460}
+  tr:nth-child(even){background:#fafbfd}
+  .badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:600}
+  .badge-red{background:#ffeaea;color:#c0392b}
+  .badge-green{background:#e8f5e9;color:#2e7d32}
+  .badge-blue{background:#e3f2fd;color:#1565c0}
+  .badge-orange{background:#fff3e0;color:#e65100}
+  .badge-purple{background:#f3e5f5;color:#7b1fa2}
+  .steps{display:flex;flex-wrap:wrap;gap:16px;margin:24px 0}
+  .step{
+    flex:1;min-width:150px;text-align:center;padding:22px 16px;
+    background:#f0f4ff;border-radius:10px;position:relative
+  }
+  .step-num{
+    width:34px;height:34px;border-radius:50%;background:#5c7cfa;color:#fff;
+    display:inline-flex;align-items:center;justify-content:center;font-weight:700;margin-bottom:10px
+  }
+  .step h4{margin:8px 0 4px;color:#0f3460}
+  .step p{font-size:13px;color:#666;margin:0}
+  .alert{padding:16px 20px;border-radius:8px;margin:16px 0;border-left:4px solid}
+  .alert-info{background:#e3f2fd;border-color:#2196f3;color:#0d47a1}
+  .alert-warning{background:#fff3e0;border-color:#ff9800;color:#e65100}
+  .alert-tip{background:#e8f5e9;border-color:#4caf50;color:#1b5e20}
+  .back-top{
+    position:fixed;bottom:30px;right:30px;width:44px;height:44px;border-radius:50%;
+    background:#5c7cfa;color:#fff;display:flex;align-items:center;justify-content:center;
+    text-decoration:none;font-size:20px;box-shadow:0 4px 12px rgba(92,124,250,.4);
+    transition:transform .2s;z-index:100
+  }
+  .back-top:hover{transform:translateY(-3px)}
+  hr{margin:32px 0;border:none;border-top:1px solid #e0e4f0}
+  .card-icon{font-size:32px;margin-bottom:10px;display:block}
+  details.accordion{
+    background:#f8f9fc;border-radius:8px;margin:16px 0;border:1px solid #e0e4f0;overflow:hidden
+  }
+  details.accordion summary{
+    padding:14px 20px;cursor:pointer;font-weight:600;color:#0f3460;
+    background:#f0f4ff;user-select:none
+  }
+  details.accordion summary:hover{background:#e8edff}
+  details.accordion .accordion-body{padding:20px}
+  .workflow-card{
+    background:linear-gradient(135deg,#f0f4ff,#fff);border-radius:10px;
+    padding:24px;margin:16px 0;border:1px solid #d0d8f0
+  }
+  .workflow-card h4{color:#364fc7;margin-top:0}
+  .workflow-card ol{padding-left:20px}
+  .workflow-card li{margin-bottom:8px}
+  .score-high{color:#2e7d32;font-weight:700}
+  .score-good{color:#00897b;font-weight:700}
+  .score-mid{color:#e65100;font-weight:700}
+  .score-low{color:#c0392b;font-weight:700}
+  .ui-btn{font-weight:600;color:#364fc7}
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+
+<nav class="sidebar">
+  <h2>Agent_TA 使用手册</h2>
+  <a href="#cover">封面</a>
+  <a href="#toc">目录</a>
+  <a href="#overview">Agent_TA 能做什么？</a>
+  <a href="#quickstart">快速入门</a>
+  <a href="#dashboard">仪表盘总览</a>
+  <a href="#jd-management">职位管理 (JD)</a>
+  <a href="#resume-management">简历管理</a>
+  <a href="#talent-matching">人才匹配（核心）</a>
+  <a href="#historical-hires">历史录用</a>
+  <a href="#comparison">简历对比</a>
+  <a href="#settings">系统设置</a>
+  <a href="#workflow-tips">工作流程建议</a>
+  <a href="#faq">常见问题</a>
+  <a href="#appendix">附录</a>
+</nav>
+
+<main class="content">
+
+<section id="cover">
+<div class="cover">
+  <h1>Agent_TA</h1>
+  <p class="sub">AI 驱动的智能人才招聘助手 — HR 用户使用手册</p>
+  <div class="tags">
+    <span class="tag">智能简历解析</span>
+    <span class="tag">AI 人才匹配</span>
+    <span class="tag">双路 RAG 检索</span>
+    <span class="tag">历史标杆参考</span>
+    <span class="tag">PII 隐私保护</span>
+    <span class="tag">中英文双语</span>
+  </div>
+</div>
+</section>
+
+<section id="toc">
+<div class="toc">
+  <h3>目录</h3>
+  <ol>
+    <li><a href="#overview">Agent_TA 能做什么？</a></li>
+    <li><a href="#quickstart">快速入门</a></li>
+    <li><a href="#dashboard">仪表盘总览</a></li>
+    <li><a href="#jd-management">职位管理 (JD)</a></li>
+    <li><a href="#resume-management">简历管理</a></li>
+    <li><a href="#talent-matching">人才匹配（核心功能）</a></li>
+    <li><a href="#historical-hires">历史录用</a></li>
+    <li><a href="#comparison">简历对比</a></li>
+    <li><a href="#settings">系统设置</a></li>
+    <li><a href="#workflow-tips">工作流程建议</a></li>
+    <li><a href="#faq">常见问题</a></li>
+    <li><a href="#appendix">附录</a></li>
+  </ol>
+</div>
+</section>
+
+<section id="overview">
+<h2>1. Agent_TA 能做什么？</h2>
+<p>Agent_TA 是一款 <strong>AI 驱动的智能人才招聘助手</strong>，专门为 HR 和招聘人员设计。它能帮助您从海量简历中快速找到最合适的候选人，让招聘工作更高效、更精准。</p>
+
+<div class="card-grid">
+  <div class="card">
+    <span class="card-icon">📄</span>
+    <h4>自动解析简历</h4>
+    <p>上传 PDF/DOCX/TXT 简历，AI 自动提取技能、工作经历、教育背景等关键信息，无需手动录入。</p>
+  </div>
+  <div class="card">
+    <span class="card-icon">🎯</span>
+    <h4>智能匹配人才</h4>
+    <p>输入职位描述（JD），系统自动从简历库中找出最匹配的候选人，并按匹配度排名展示。</p>
+  </div>
+  <div class="card">
+    <span class="card-icon">📊</span>
+    <h4>参考历史成功 & 失败案例</h4>
+    <p>系统同时参考过去类似职位的成功入职者和被淘汰者的画像，帮助您做出更全面的判断。</p>
+  </div>
+  <div class="card">
+    <span class="card-icon">✅</span>
+    <h4>自动资格门控检查</h4>
+    <p>系统自动对每位候选人进行硬性要求检查（必备技能、经验年限、语言能力），不满足条件时自动降低评分上限。</p>
+  </div>
+  <div class="card">
+    <span class="card-icon">🔒</span>
+    <h4>保护候选人隐私</h4>
+    <p>姓名、电话、邮箱等个人信息自动加密存储，AI 处理过程中全程不可见，安全合规。</p>
+  </div>
+</div>
+
+<h3>核心工作流程</h3>
+<div class="steps">
+  <div class="step"><span class="step-num">1</span><h4>上传简历</h4><p>导入候选人简历文件</p></div>
+  <div class="step"><span class="step-num">2</span><h4>创建职位</h4><p>填写职位描述 (JD)</p></div>
+  <div class="step"><span class="step-num">3</span><h4>智能匹配</h4><p>AI 自动检索和排序</p></div>
+  <div class="step"><span class="step-num">4</span><h4>筛选人才</h4><p>查看匹配结果，对比候选人</p></div>
+  <div class="step"><span class="step-num">5</span><h4>记录入职</h4><p>标记录用，积累标杆数据</p></div>
+</div>
+</section>
+
+<section id="quickstart">
+<h2>2. 快速入门</h2>
+
+<h3>2.1 访问系统</h3>
+<p>在浏览器中打开系统地址（由 IT 部门提供），默认地址为 <strong>http://localhost:3000</strong>。</p>
+
+<h3>2.2 界面导航</h3>
+<p>系统左侧为导航栏，包含以下主要功能页面：</p>
+<ul>
+  <li><strong>仪表盘</strong> — 查看系统整体数据概览</li>
+  <li><strong>职位管理</strong> — 创建和管理职位描述 (JD)</li>
+  <li><strong>简历管理</strong> — 上传和管理候选人简历</li>
+  <li><strong>人才匹配</strong> — 执行 JD 与简历的智能匹配（核心功能）</li>
+  <li><strong>历史记录</strong> — 查看匹配历史与入职记录</li>
+  <li><strong>简历对比</strong> — 并排对比两位候选人</li>
+  <li><strong>系统设置</strong> — 主题、语言等个人偏好</li>
+</ul>
+
+<div class="alert alert-info">
+  <strong>提示：</strong>系统支持 <strong>中文</strong> 和 <strong>英文</strong> 两种界面语言，可在"系统设置"页面切换。同时支持中文和英文的简历与职位描述。
+</div>
+</section>
+
+<section id="dashboard">
+<h2>3. 仪表盘总览</h2>
+<p>仪表盘是您进入系统后首先看到的页面，为您呈现招聘工作的整体数据概况。</p>
+
+<h3>3.1 统计卡片</h3>
+<p>页面顶部展示 4 个核心指标：</p>
+<ul>
+  <li><strong>职位数量</strong> — 系统中已创建的职位描述总数</li>
+  <li><strong>简历数量</strong> — 已上传的候选人简历总数</li>
+  <li><strong>匹配次数</strong> — 已执行的匹配操作总次数</li>
+  <li><strong>入职率</strong> — 已标记为"已入职"的候选人比例</li>
+</ul>
+
+<h3>3.2 最近活动</h3>
+<p>统计卡片下方是<strong>最近活动时间线</strong>，按时间顺序列出系统中的关键操作，包括：上传简历、创建 JD、执行匹配、标记入职等，方便您了解最新动态。</p>
+
+<div class="alert alert-tip">
+  <strong>小贴士：</strong>仪表盘数据实时更新，上传简历或执行匹配后，切换回仪表盘即可看到最新数据。
+</div>
+</section>
+
+<section id="jd-management">
+<h2>4. 职位管理 (JD)</h2>
+<p>在"职位管理"页面，您可以创建和管理职位描述。JD 越详细，匹配结果越精准。</p>
+
+<h3>4.1 创建职位描述</h3>
+<div class="workflow-card">
+  <ol>
+    <li>点击右上角 <strong>"新建 JD"</strong> 按钮，弹出创建表单</li>
+    <li>填写 <strong>职位名称</strong>（必填）、所属<strong>部门</strong>、<strong>工作地点</strong></li>
+    <li>将完整的职位描述原文粘贴到文本框中（支持中英文）</li>
+    <li>点击 <strong>"保存"</strong> 按钮，系统会自动调用 AI 提取职位要求</li>
+  </ol>
+</div>
+
+<p>创建成功后，JD 会出现在列表中。AI 会自动解析并提取以下信息：</p>
+<ul>
+  <li><span class="badge badge-red">必备技能</span>（红色标签，含年限要求）</li>
+  <li><span class="badge badge-blue">加分技能</span>（蓝色标签）</li>
+  <li>经验要求、学历要求、薪资范围</li>
+  <li>职责要点、远程政策、语言要求</li>
+</ul>
+
+<h3>4.2 查看详情</h3>
+<p>在 JD 列表中<strong>点击任意行</strong>，弹出详情弹窗，展示该职位的完整要求和 AI 提取的结构化信息。</p>
+
+<h3>4.3 职位状态</h3>
+<p>每个 JD 有 <strong>"开放"</strong> 或 <strong>"关闭"</strong> 两种状态。当职位已招满时，可以关闭该 JD。</p>
+
+<div class="alert alert-tip">
+  <strong>提示：</strong>示例 JD 文件位于项目的 <code>data/sample_jds/</code> 目录下，可以直接复制用于测试。<br>
+  写好 JD 的关键：<strong>越详细越好</strong>！包含具体的技能要求、工作职责、团队背景等信息，可以显著提升匹配准确度。
+</div>
+
+<details class="accordion">
+  <summary>点击了解：JD 创建后系统做了什么？</summary>
+  <div class="accordion-body">
+    <p>当您保存 JD 后，系统会自动完成以下步骤：</p>
+    <ol>
+      <li>调用 DeepSeek AI 从原始文本中提取结构化要求</li>
+      <li>将 JD 拆分为多个语义块（完整文本、技能要求、职责等）</li>
+      <li>使用 BGE-M3 模型将每个语义块转换为向量，存入数据库</li>
+    </ol>
+    <p>所有这些步骤都是自动完成的，您只需等待几秒钟即可。</p>
+  </div>
+</details>
+</section>
+
+<section id="resume-management">
+<h2>5. 简历管理</h2>
+<p>在"简历管理"页面，您可以上传和管理候选人简历。系统支持批量上传，自动解析。</p>
+
+<h3>5.1 上传简历</h3>
+<div class="workflow-card">
+  <ol>
+    <li>点击右上角 <strong>"上传简历"</strong> 按钮，弹出文件选择器</li>
+    <li>选择 PDF、DOCX 或 TXT 格式的简历文件（支持同时选择多个文件）</li>
+    <li>系统会自动完成：文本提取 → 去重检查 → AI 智能解析 → 信息入库</li>
+    <li>上传成功后页面显示通知，简历列表自动刷新</li>
+  </ol>
+</div>
+
+<h3>5.2 支持的简历格式</h3>
+<ul>
+  <li><strong>PDF</strong> — 文字型 PDF（非扫描图片），扫描版需先经过 OCR 处理</li>
+  <li><strong>DOCX</strong> — Word 文档</li>
+  <li><strong>TXT</strong> — 纯文本文件</li>
+</ul>
+
+<h3>5.3 查看简历详情</h3>
+<p>在简历列表中<strong>点击任意行</strong>，弹出详情弹窗，展示：</p>
+<ul>
+  <li><strong>基本信息</strong>：最近职位、工作年限、资历级别</li>
+  <li><strong>技能标签</strong>：含熟练年限的完整技能列表</li>
+  <li><strong>工作经历</strong>：公司、职位、时间线、工作描述</li>
+  <li><strong>教育背景</strong>：学校、学位、专业</li>
+</ul>
+
+<h3>5.4 简历状态管理</h3>
+<p>每份简历有以下三种状态：</p>
+<ul>
+  <li><span class="badge badge-blue">候选</span> — 默认状态，等待匹配</li>
+  <li><span class="badge badge-green">已入职</span> — 该候选人已被录用</li>
+  <li><span class="badge badge-red">已淘汰</span> — 该候选人不适合当前流程</li>
+</ul>
+<p>您可以在简历详情弹窗中通过<strong>"标记为已入职"</strong>按钮更新状态。</p>
+
+<div class="alert alert-warning">
+  <strong>注意：</strong>系统会对同一文件进行去重检查。如果您尝试上传已经上传过的简历，系统会提示"冲突错误"，这是正常行为，不会重复存储。
+</div>
+
+<div class="alert alert-tip">
+  <strong>小贴士：</strong>为了获得更准确的匹配结果，建议您尽可能多地上传简历。简历数量越多，AI 的匹配选择越丰富，也更容易找到合适的人选。
+</div>
+
+<h3>5.5 记录候选人决策</h3>
+<p>在简历详情弹窗底部，您可以为该候选人<strong>关联到具体的 JD 并记录决策结果</strong>。这是系统新增的核心功能，帮助您全面追踪每位候选人在每个职位上的进展。</p>
+
+<div class="workflow-card">
+  <ol>
+    <li>打开简历详情弹窗，滚动到底部的 <strong>"Record JD decision"</strong> 区域</li>
+    <li><strong>选择 JD</strong>：从下拉框中搜索并选择一个开放的职位</li>
+    <li><strong>选择决策结果</strong>：从以下选项中选择：
+      <ul>
+        <li><span class="badge badge-green">HIRED (已录用)</span> — 该候选人已入职此职位</li>
+        <li><span class="badge badge-red">REJECTED (已淘汰)</span> — 该候选人不适合此职位</li>
+        <li><span class="badge badge-blue">SHORTLISTED (已入围)</span> — 候选人已进入短名单</li>
+        <li><span class="badge badge-purple">INTERVIEWED (已面试)</span> — 候选人已完成面试</li>
+        <li><span class="badge badge-orange">WITHDRAWN (已退出)</span> — 候选人退出流程</li>
+      </ul>
+    </li>
+    <li>填写 <strong>决策原因</strong>（可选，但建议填写以积累有价值的数据）</li>
+    <li>点击 <strong>"Save JD decision"</strong> 保存</li>
+  </ol>
+</div>
+
+<p><strong>决策结果的作用：</strong></p>
+<ul>
+  <li>记录 <span class="badge badge-green">HIRED</span> 的候选人会成为<strong>正面标杆</strong>，未来匹配类似职位时作为成功参考</li>
+  <li>记录 <span class="badge badge-red">REJECTED</span> 的候选人会成为<strong>负面标杆</strong>，帮助系统避免推荐类似背景的候选人</li>
+  <li>所有决策结果都会自动更新该简历的状态（HIRED/REJECTED 更新简历状态，其他保留为"候选"）</li>
+</ul>
+
+<div class="alert alert-info">
+  <strong>注意：</strong>每个 JD 对每位候选人只能有一个决策结果。如果需要对同一候选人重新决策，可以在"历史记录"页面中更新。
+</div>
+</section>
+
+<section id="talent-matching">
+<h2>6. 人才匹配（核心功能）</h2>
+<p>这是 Agent_TA 最核心的功能。系统会根据职位描述，自动从简历库中找出最合适的候选人，并提供详细的匹配分析。</p>
+
+<h3>6.1 执行匹配</h3>
+<div class="workflow-card">
+  <ol>
+    <li>导航到左侧 <strong>"人才匹配"</strong> 页面</li>
+    <li>在下拉框中 <strong>选择一份 JD</strong>（支持输入关键词搜索过滤）</li>
+    <li>点击 <strong>"开始匹配"</strong> 按钮</li>
+    <li>系统显示"正在匹配中…"加载状态，匹配过程通常需要 <strong>10-30 秒</strong></li>
+    <li>完成后页面自动展示完整的匹配结果</li>
+  </ol>
+</div>
+
+<h3>6.2 理解匹配结果</h3>
+
+<h4>页面顶部：历史标杆参考</h4>
+<p>顶部蓝色卡片展示本次匹配参考了多少位<strong>历史成功入职者（正面标杆）</strong>和<strong>历史淘汰者（负面标杆）</strong>的画像数据。系统同时参考成功和失败的案例，让匹配判断更加全面。</p>
+
+<h4>候选人排名卡片</h4>
+<p>每位候选人以一张独立的评分卡片展示，按匹配度从高到低排列：</p>
+
+<ul>
+  <li><strong>排名徽章</strong>（#1, #2, #3…）— 清晰的排序标识</li>
+  <li><strong>必备项状态</strong> — 明确显示该候选人是否通过了 JD 的"必备要求"检查：
+    <ul>
+      <li><span class="badge badge-green">Must-have PASS</span> — 候选人满足所有硬性要求（技能、经验、语言等）</li>
+      <li><span class="badge badge-red">Must-have FAIL</span> — 候选人不满足某些硬性要求，评分已被上限为 69 分</li>
+    </ul>
+  </li>
+  <li><strong>综合评分</strong>（0-100 分的大号数字 + 彩色进度条）：
+    <ul>
+      <li><span class="score-high">85-100 分</span> — 非常匹配，技能/经验/行业背景全面符合</li>
+      <li><span class="score-good">75-84 分</span> — 良好匹配，核心技能满足，有少量差距</li>
+      <li><span class="score-mid">60-74 分</span> — 基本匹配，部分关键技能缺失但可培养</li>
+      <li><span class="score-low">0-59 分</span> — 勉强匹配或不建议进入下一轮</li>
+    </ul>
+  </li>
+  <li><strong>决策置信度</strong> — AI 对该匹配评估的置信度百分比</li>
+  <li><strong>综合评价</strong> — AI 生成的 1-2 句中文总结，快速了解候选人核心特点</li>
+</ul>
+
+<h4>可展开的详细分析（点击展开）</h4>
+<p>每张候选人卡片都包含可折叠的详细分析面板：</p>
+<ul>
+  <li><span class="badge badge-green">匹配技能</span> — 候选人与 JD 要求匹配的技能，每项技能附带简历中的具体证据文本</li>
+  <li><span class="badge badge-red">缺失技能</span> — JD 要求但候选人简历中未体现的技能</li>
+  <li><span class="badge badge-red">不满足的要求 (Deal Breakers)</span> — 导致"必备项未通过"的具体原因，如缺失的关键技能、经验不足等</li>
+  <li><strong>优势</strong> — 候选人相比 JD 要求和历史标杆的突出之处</li>
+  <li><strong>差距</strong> — 候选人需要补足的方向</li>
+  <li><strong>历史标杆对比</strong> — 与类似职位成功入职者画像的横向对比分析</li>
+  <li><strong>历史模式参考</strong> — 系统发现该候选人的特征与之前 hired/rejected 案例的相似模式</li>
+  <li><span class="badge badge-orange">风险标识 (Risk Flags)</span> — 系统识别出的潜在风险点，如频繁跳槽、技能广度不足等</li>
+</ul>
+
+<details class="accordion">
+  <summary>想了解匹配原理？点击展开</summary>
+  <div class="accordion-body">
+    <p>Agent_TA 的匹配引擎采用<strong>双路 RAG（检索增强生成）</strong>技术配合<strong>资格门控</strong>机制，整个过程分为以下步骤：</p>
+    <ul>
+      <li><strong>路径① 候选人检索</strong>：同时使用语义相似度（理解意思）和关键词匹配（精确查找），从简历库中找出与 JD 最相关的候选人</li>
+      <li><strong>路径② 历史标杆检索</strong>：在历史 JD 中查找与当前职位最相似的，分别获取已录用（正面标杆）和已淘汰（负面标杆）的候选人作为参考</li>
+      <li><strong>资格门控检查</strong>：对每位候选人执行硬性要求检查（必备技能、最低经验、语言要求、证书要求），不通过者分数上限锁定为 69</li>
+    </ul>
+    <p>三步结果合并后，由 DeepSeek AI 进行综合评分和详细分析，生成最终的匹配结果。</p>
+    <div class="diagram-container">
+      <img src="tools/diagrams/02_rag_pipeline.png" alt="双路 RAG 匹配管线">
+      <p class="diagram-caption">图 1: Agent_TA 双路 RAG 智能匹配流程</p>
+    </div>
+  </div>
+</details>
+
+<h3>6.3 匹配结果使用建议</h3>
+<ul>
+  <li>不要只看分数，还要查看<strong>匹配技能的证据</strong>，了解候选人的实际能力</li>
+  <li><strong>标杆对比</strong>部分特别有价值，它告诉您这位候选人相比过去成功入职者的相对位置</li>
+  <li>对于分数接近的候选人，建议使用<strong>"简历对比"</strong>功能进行更详细的并排比较</li>
+</ul>
+
+<div class="alert alert-info">
+  <strong>系统是如何工作的：</strong>当您选择 JD 并点击匹配后，系统会将 JD 与所有简历进行比对，同时参考历史成功案例，最后由 AI 给出综合评分和详细分析。整个过程完全自动化。
+</div>
+</section>
+
+<section id="historical-hires">
+<h2>7. 历史录用</h2>
+<p>"历史记录"页面包含两个标签页：<strong>匹配历史</strong>和<strong>入职记录</strong>。</p>
+
+<h3>7.1 匹配历史</h3>
+<p>展示所有已执行的匹配操作及其结果。您可以查看每次匹配的详细信息，包括匹配时间、关联的 JD、排名结果等。</p>
+
+<h3>7.2 入职记录</h3>
+<p>记录所有被标记为"已入职"的候选人信息。每次记录都包含：</p>
+<ul>
+  <li>关联的职位（JD 标题）</li>
+  <li>入职时间</li>
+  <li>绩效评级（可选）</li>
+</ul>
+
+<h3>7.3 决策结果管理（新增）</h3>
+<p>系统新增了<strong>候选人决策结果</strong>功能，您可以在简历详情弹窗中为每位候选人记录针对特定 JD 的决策结果：</p>
+<ul>
+  <li><strong>已录用 (HIRED)</strong> — 创建正面标杆，用于未来匹配参考</li>
+  <li><strong>已淘汰 (REJECTED)</strong> — 创建负面标杆，帮助系统避免推荐类似候选人</li>
+  <li><strong>已入围 (SHORTLISTED)</strong>、<strong>已面试 (INTERVIEWED)</strong>、<strong>已退出 (WITHDRAWN)</strong> — 记录招聘流程进展</li>
+</ul>
+<p>这些决策结果可通过 <strong>/api/candidate-outcomes</strong> API 进行增删改查，详情请联系 IT 运维人员。</p>
+
+<h3>7.3 良性循环：越用越聪明</h3>
+<p>每一次您将候选人标记为"已入职"，系统都会将该记录纳入<strong>历史标杆数据库</strong>。当未来有类似的职位进行匹配时，系统会自动参考这些成功案例。也就是说：</p>
+<div class="alert alert-tip">
+  <strong>系统用得越多，匹配越精准。</strong> 每次标记入职都在帮助 AI 更好地理解什么样的候选人适合什么样的职位。一定要养成记录入职的好习惯！
+</div>
+</section>
+
+<section id="comparison">
+<h2>8. 简历对比</h2>
+<p>当您有两位或多位候选人进入最终轮筛选时，可以使用"简历对比"功能进行并排比较。</p>
+
+<h3>8.1 如何使用</h3>
+<div class="workflow-card">
+  <ol>
+    <li>导航到 <strong>"简历对比"</strong> 页面</li>
+    <li>在两个下拉框中分别选择要对比的候选人</li>
+    <li>页面自动展示并排对比表格</li>
+  </ol>
+</div>
+
+<h3>8.2 对比维度</h3>
+<p>系统会从以下维度进行并排对比，差异部分会用颜色高亮：</p>
+<ul>
+  <li><strong>当前职位</strong> — 最近的工作职位名称</li>
+  <li><strong>工作年限</strong> — 总工作经验年数</li>
+  <li><strong>资历级别</strong> — Junior / Mid / Senior / Lead / Executive</li>
+  <li><strong>教育背景</strong> — 最高学历和专业</li>
+  <li><strong>技能列表</strong> — 所有技能及熟练程度</li>
+  <li><strong>语言能力</strong> — 掌握的语言及水平</li>
+</ul>
+
+<div class="alert alert-tip">
+  <strong>适用场景：</strong>简历对比最适合在两位候选人分数接近、难以抉择时使用。一页纸的对比信息可以帮助您做出更明智的招聘决定。
+</div>
+</section>
+
+<section id="settings">
+<h2>9. 系统设置</h2>
+<p>"系统设置"页面允许您根据个人偏好调整界面显示：</p>
+
+<h3>9.1 主题切换</h3>
+<ul>
+  <li><strong>浅色模式</strong> — 默认白天使用</li>
+  <li><strong>深色模式</strong> — 适合弱光环境</li>
+  <li><strong>跟随系统</strong> — 自动根据操作系统设置切换</li>
+</ul>
+
+<h3>9.2 语言切换</h3>
+<p>在中文和英文之间切换界面语言。此设置仅影响您自己的浏览器，不影响其他用户。</p>
+
+<h3>9.3 系统状态</h3>
+<p>显示后端服务的健康状态，包括 API 连接状态和关键服务运行情况。如果遇到功能异常，可在此查看系统是否正常运行。</p>
+</section>
+
+<section id="workflow-tips">
+<h2>10. 工作流程建议</h2>
+<p>以下最佳实践可以帮助您充分发挥 Agent_TA 的能力：</p>
+
+<div class="card-grid">
+  <div class="card">
+    <h4>✍️ 写详细的 JD</h4>
+    <p>JD 文本越详细，AI 提取的技能要求越精准，匹配结果也越准确。建议包含具体技能、年限要求、职责描述和团队背景。</p>
+  </div>
+  <div class="card">
+    <h4>📤 多上传简历</h4>
+    <p>简历池越大，匹配的选择越多。建议将公司人才库中的所有简历一次性导入系统。</p>
+  </div>
+  <div class="card">
+    <h4>✅ 务必记录决策结果</h4>
+    <p>每次做出招聘决策（无论是录用还是淘汰）都记录下来。录用者成为正面标杆，淘汰者成为负面标杆，双向提升匹配质量。</p>
+  </div>
+  <div class="card">
+    <h4>🔍 查看匹配证据</h4>
+    <p>不要只看匹配分数，展开查看"匹配技能"中的具体证据文本，确认候选人的实际能力。</p>
+  </div>
+  <div class="card">
+    <h4>📊 善用标杆对比</h4>
+    <p>"标杆对比"告诉你候选人相对于过去成功入职者的位置，是判断候选人的重要参考。</p>
+  </div>
+  <div class="card">
+    <h4>⚖️ 对比最终候选人</h4>
+    <p>对于分数接近的前几名候选人，使用"简历对比"功能进行详细的并排比较。</p>
+  </div>
+  <div class="card">
+    <h4>📋 善用决策记录</h4>
+    <p>对于每位候选人，在简历详情中为其关联 JD 并记录决策结果（已录用/已淘汰/已入围/已面试/已退出），帮助系统积累更丰富的标杆数据。</p>
+  </div>
+</div>
+</section>
+
+<section id="faq">
+<h2>11. 常见问题</h2>
+
+<div class="card-grid">
+  <div class="card">
+    <h4>Q: 匹配结果不准确怎么办？</h4>
+    <p>首先确认 JD 文本是否足够详细。建议包含具体的技能要求、工作年限、职责描述等。您也可以上传更多简历来扩大候选人池。</p>
+  </div>
+
+  <div class="card">
+    <h4>Q: 如何处理扫描版 PDF 简历？</h4>
+    <p>目前系统仅支持文字型 PDF。扫描版 PDF（图片格式）需要先使用 OCR 软件（如 Adobe Acrobat、在线 OCR 工具）转换为文字型 PDF 后再上传。</p>
+  </div>
+
+  <div class="card">
+    <h4>Q: 上传简历失败怎么办？</h4>
+    <p>请检查：① 文件格式是否支持（PDF/DOCX/TXT）；② 文件是否损坏；③ 文件是否已上传过（系统会去重）。如果问题持续，请检查网络连接并重试。</p>
+  </div>
+
+  <div class="card">
+    <h4>Q: 如何删除误传的简历？</h4>
+    <p>目前前端暂未提供删除功能。如需删除，请联系 IT 运维人员通过 API 操作数据库。</p>
+  </div>
+
+  <div class="card">
+    <h4>Q: 候选人的数据安全吗？</h4>
+    <p>绝对安全。简历中的姓名、电话、邮箱等个人信息在发送给 AI 前已被检测并替换为占位符，AI 永远不会看到真实信息。原始数据经过加密后独立存储，只有授权人员才能查看。</p>
+  </div>
+
+  <div class="card">
+    <h4>Q: 支持哪些语言的简历和 JD？</h4>
+    <p>系统支持中文和英文两种语言的简历和职位描述。AI 会自动检测语言并进行相应处理。界面语言也可在中英文之间切换。</p>
+  </div>
+
+  <div class="card">
+    <h4>Q: 如何让匹配结果更多或更少？</h4>
+    <p>匹配返回的候选人数量由系统配置决定（默认最多 50 位）。如果您需要调整，请联系 IT 运维人员修改 <code>TOP_K_CANDIDATES</code> 配置参数。</p>
+  </div>
+
+  <div class="card">
+    <h4>Q: "Must-have FAIL" 是什么意思？</h4>
+    <p>表示该候选人不满足职位的某些硬性要求，如必备技能缺失、工作经验不足、语言或证书不达标等。系统会自动将评分上限锁定为 69 分，并在"不满足的要求"面板中列出具体原因。</p>
+  </div>
+
+  <div class="card">
+    <h4>Q: 已录用和已淘汰的记录有什么用？</h4>
+    <p>通常情况下，匹配过程需要 <strong>10-30 秒</strong>。时间长短取决于简历数量、JD 文本长度和系统负载。如果数据库中有大量简历，可能需要稍长时间。</p>
+  </div>
+</div>
+</section>
+
+<section id="appendix">
+<h2>12. 附录</h2>
+
+<h3>12.1 页面导航总览</h3>
+<table>
+  <tr><th>页面</th><th>功能</th></tr>
+  <tr><td>仪表盘</td><td>数据概览、统计卡片、最近活动时间线</td></tr>
+  <tr><td>职位管理</td><td>创建 JD、查看详情、管理职位状态</td></tr>
+  <tr><td>简历管理</td><td>上传简历、查看详情、标记入职/淘汰</td></tr>
+  <tr><td>人才匹配</td><td>选择 JD、执行匹配、查看排名结果</td></tr>
+  <tr><td>历史记录</td><td>匹配历史记录和入职记录双标签页</td></tr>
+  <tr><td>简历对比</td><td>并排对比两位候选人的各项属性</td></tr>
+  <tr><td>系统设置</td><td>主题切换、语言切换、系统状态查看</td></tr>
+</table>
+
+<h3>12.2 术语表</h3>
+<table>
+  <tr><th>术语</th><th>全称</th><th>说明</th></tr>
+  <tr><td>JD</td><td>Job Description</td><td>职位描述，包含职位名称、职责、要求等信息</td></tr>
+  <tr><td>PII</td><td>Personally Identifiable Information</td><td>个人隐私信息（姓名、电话、邮箱等）</td></tr>
+  <tr><td>RAG</td><td>Retrieval-Augmented Generation</td><td>检索增强生成，AI 先检索相关信息再生成答案的技术</td></tr>
+  <tr><td>LLM</td><td>Large Language Model</td><td>大语言模型，指 DeepSeek 等 AI 模型</td></tr>
+  <tr><td>Embedding</td><td>向量嵌入</td><td>将文本转换为数学向量的技术，用于计算语义相似度</td></tr>
+  <tr><td>Benchmark</td><td>历史标杆</td><td>过去成功入职的候选人画像，用作匹配参考基准</td></tr>
+  <tr><td>Rank Fusion</td><td>排序融合</td><td>将多种检索方式的结果进行加权融合排序的技术</td></tr>
+</table>
+
+<h3>12.3 需要帮助？</h3>
+<p>如果您在使用过程中遇到任何问题：</p>
+<ul>
+  <li><strong>功能使用问题</strong>：请查阅本文档相关章节</li>
+  <li><strong>系统故障/报错</strong>：请联系 IT 运维部门</li>
+  <li><strong>功能建议</strong>：欢迎向开发团队反馈</li>
+</ul>
+
+<hr>
+
+<p style="text-align:center;color:#999;font-size:13px;margin:40px 0 20px">
+  Agent_TA — AI 驱动的智能人才招聘助手 · HR 用户使用手册 · 版本 0.1.0<br>
+  本文档面向 HR 用户，详细说明系统的各项功能和使用方法
+</p>
+
+</main>
+</div>
+
+<a href="#cover" class="back-top" title="回到顶部">↑</a>
+
+</body>
+</html>
