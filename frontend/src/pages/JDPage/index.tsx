@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Badge, Modal, Text, Stack, Group, Paper, SimpleGrid, TextInput, Textarea, Button } from "@mantine/core";
+import { Badge, Modal, Text, Stack, Group, Paper, SimpleGrid, TextInput, Textarea, Button, NumberInput } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shared/PageHeader";
@@ -7,8 +7,8 @@ import { DataTable, type Column } from "../../components/shared/DataTable";
 import { EmptyState } from "../../components/shared/EmptyState";
 import { GradientButton } from "../../components/shared/GradientButton";
 import { useQuery, useMutation } from "../../hooks/useApi";
-import { listJDs, getJD, updateJD } from "../../api/jds";
-import type { JDResponse } from "../../api/types";
+import { listJDs, getJD, updateJD, getJDVacancySummary } from "../../api/jds";
+import type { JDResponse, JDVacancySummary } from "../../api/types";
 import { JDCreateModal } from "./JDCreateModal";
 
 export function JDPage() {
@@ -20,8 +20,25 @@ export function JDPage() {
   const [editTitle, setEditTitle] = useState("");
   const [editDepartment, setEditDepartment] = useState("");
   const [editLocation, setEditLocation] = useState("");
+  const [editVacancyCount, setEditVacancyCount] = useState<number | "">("");
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [vacancySummary, setVacancySummary] = useState<JDVacancySummary | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
   const [editRawText, setEditRawText] = useState("");
   const { execute: executeUpdate, loading: updating } = useMutation(updateJD);
+
+  const openVacancySummary = async () => {
+    setSummaryLoading(true);
+    try {
+      const summary = await getJDVacancySummary();
+      setVacancySummary(summary);
+      setSummaryOpen(true);
+    } catch {
+      notifications.show({ message: t("common.error"), color: "red" });
+    } finally {
+      setSummaryLoading(false);
+    }
+  };
 
   const openDetail = async (jd: JDResponse) => {
     try {
@@ -37,6 +54,7 @@ export function JDPage() {
     setEditTitle(detail.title);
     setEditDepartment(detail.department);
     setEditLocation(detail.location);
+    setEditVacancyCount(detail.vacancy_count ?? "");
     setEditRawText(detail.raw_text);
     setEditing(true);
   };
@@ -52,6 +70,7 @@ export function JDPage() {
         title: editTitle,
         department: editDepartment,
         location: editLocation,
+        vacancy_count: editVacancyCount === "" ? null : editVacancyCount,
         raw_text: editRawText,
       });
       setDetail(updated);
@@ -68,6 +87,15 @@ export function JDPage() {
     { key: "department", header: t("jd.department") },
     { key: "location", header: t("jd.location") },
     {
+      key: "vacancy_count",
+      header: t("jd.vacancy_count"),
+      render: (row) => (
+        <Text size="md">
+          {row.vacancy_count == null ? t("jd.vacancy_count_placeholder") : row.vacancy_count}
+        </Text>
+      ),
+    },
+    {
       key: "status",
       header: t("jd.status_open") || "Status",
       render: () => (
@@ -83,7 +111,14 @@ export function JDPage() {
       <PageHeader
         title={t("jd.list_title")}
         subtitle={t("jd.subtitle")}
-        actions={<GradientButton onClick={() => setCreateOpen(true)}>{t("jd.create")}</GradientButton>}
+        actions={
+          <Group gap="sm">
+            <Button variant="outline" color="cyan" onClick={openVacancySummary} loading={summaryLoading}>
+              {t("jd.query_vacancies")}
+            </Button>
+            <GradientButton onClick={() => setCreateOpen(true)}>{t("jd.create")}</GradientButton>
+          </Group>
+        }
       />
 
       <DataTable
@@ -112,6 +147,34 @@ export function JDPage() {
       />
 
       <Modal
+        opened={summaryOpen}
+        onClose={() => setSummaryOpen(false)}
+        title={t("jd.vacancy_summary")}
+        size="md"
+      >
+        {vacancySummary && (
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+            <Paper withBorder radius="lg" p="md">
+              <Text size="sm" c="dimmed" fw={700}>{t("jd.open_jds")}</Text>
+              <Text size="xl" fw={800}>{vacancySummary.open_jds}</Text>
+            </Paper>
+            <Paper withBorder radius="lg" p="md">
+              <Text size="sm" c="dimmed" fw={700}>{t("jd.total_vacancies")}</Text>
+              <Text size="xl" fw={800}>{vacancySummary.total_vacancies}</Text>
+            </Paper>
+            <Paper withBorder radius="lg" p="md">
+              <Text size="sm" c="dimmed" fw={700}>{t("jd.jds_with_vacancy_count")}</Text>
+              <Text size="xl" fw={800}>{vacancySummary.jds_with_vacancy_count}</Text>
+            </Paper>
+            <Paper withBorder radius="lg" p="md">
+              <Text size="sm" c="dimmed" fw={700}>{t("jd.jds_without_vacancy_count")}</Text>
+              <Text size="xl" fw={800}>{vacancySummary.jds_without_vacancy_count}</Text>
+            </Paper>
+          </SimpleGrid>
+        )}
+      </Modal>
+
+      <Modal
         opened={!!detail}
         onClose={() => {
           setDetail(null);
@@ -130,6 +193,10 @@ export function JDPage() {
                   </Text>
                   <Text c="dimmed" size="md">
                     {detail.department} · {detail.location}
+                  </Text>
+                  <Text c="dimmed" size="sm">
+                    {t("jd.vacancy_count")}: {" "}
+                    {detail.vacancy_count == null ? t("jd.vacancy_count_placeholder") : detail.vacancy_count}
                   </Text>
                 </Stack>
                 <Group>
@@ -206,6 +273,14 @@ export function JDPage() {
               label={t("jd.location")}
               value={editLocation}
               onChange={(e) => setEditLocation(e.target.value)}
+            />
+            <NumberInput
+              label={t("jd.vacancy_count")}
+              placeholder={t("jd.vacancy_count_placeholder")}
+              value={editVacancyCount}
+              onChange={(value) => setEditVacancyCount(typeof value === "number" ? value : "")}
+              min={0}
+              allowDecimal={false}
             />
             <Textarea
               label={t("jd.raw_text")}
