@@ -2,13 +2,14 @@
 
 import asyncio
 import logging
+import time
 
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
-from sqlalchemy import select
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, UploadFile
+from sqlalchemy import delete as sa_delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.database import get_session
+from app.database import AsyncSessionLocal, get_session
 from app.middleware.auth import require_auth
 from app.services.search import _serialize_embedding
 from app.models.db import JDChunk, JobDescription
@@ -40,7 +41,9 @@ async def parse_jd_file(
         raise HTTPException(400, "文件大小不能超过 5 MB")
 
     try:
+        extract_start = time.perf_counter()
         text, _ = extract_text(filename, file_bytes)
+        logger.info("JD 文本抽取完成，耗时 %.2fs", time.perf_counter() - extract_start)
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception as e:
@@ -52,62 +55,33 @@ async def parse_jd_file(
 
 @router.post("/create", response_model=JDResponse)
 async def create_jd(
+    background_tasks: BackgroundTasks,
     req: JDCreateRequest,
     session: AsyncSession = Depends(get_session),
     _: bool = Depends(require_auth),
 ):
     """创建职位描述"""
-    # 1. 调用 DeepSeek 提取结构化需求
-    try:
-        result = await asyncio.wait_for(
-            deepseek.chat_json(
-                system_prompt=SYSTEM_PROMPT,
-                user_message=USER_MESSAGE_TEMPLATE.format(jd_text=req.raw_text),
-            ),
-            timeout=settings.jd_extract_timeout_seconds,
-        )
-        structured_data = ParsedJD(**result)
-    except asyncio.TimeoutError:
-        logger.warning(
-            "DeepSeek JD 解析超时（%.1fs），回退到最小结构化数据",
-            settings.jd_extract_timeout_seconds,
-        )
-        structured_data = ParsedJD(title=req.title)
-    except Exception as e:
-        logger.warning(f"DeepSeek JD 解析失败: {e}")
-        structured_data = ParsedJD(title=req.title)
-
-    # 2. 存储 JD
+    # 1. 先存最小记录，再把慢任务放到后台
     jd = JobDescription(
         title=req.title,
         raw_text=req.raw_text,
-        structured_data=structured_data.model_dump(),
+        structured_data=ParsedJD(title=req.title, department=req.department, location=req.location).model_dump(),
         department=req.department,
         location=req.location,
     )
     session.add(jd)
     await session.flush()
 
-    # 3. 分块并向量化
-    chunks = _build_jd_chunks(structured_data, req.raw_text)
-    if chunks:
-        emb_svc = get_embedding_service()
-        chunk_texts = [c["chunk_text"] for c in chunks]
-        try:
-            embeddings = emb_svc.encode(chunk_texts)
-        except Exception as e:
-            logger.warning(f"Embedding 生成失败，跳过向量化: {e}")
-            embeddings = [None] * len(chunks)
-
-        for i, chunk in enumerate(chunks):
-            session.add(JDChunk(
-                jd_id=jd.id,
-                chunk_type=chunk["chunk_type"],
-                chunk_text=chunk["chunk_text"],
-                embedding=_serialize_embedding(embeddings[i]) if embeddings[i] is not None else None,
-            ))
-
     await session.commit()
+
+    background_tasks.add_task(
+        _process_jd_ingest,
+        str(jd.id),
+        req.raw_text,
+        req.title,
+        req.department,
+        req.location,
+    )
 
     return JDResponse(
         id=jd.id,
@@ -116,7 +90,7 @@ async def create_jd(
         department=jd.department,
         location=jd.location,
         status=jd.status,
-        structured_data=structured_data,
+        structured_data=ParsedJD(title=req.title, department=req.department, location=req.location),
         created_at=jd.created_at,
     )
 
@@ -285,3 +259,63 @@ def _build_jd_chunks(data: ParsedJD, raw_text: str) -> list[dict]:
         })
 
     return chunks
+
+
+async def _process_jd_ingest(jd_id: str, raw_text: str, title: str, department: str, location: str) -> None:
+    """后台补全 JD 解析和 embedding。"""
+    try:
+        parse_start = time.perf_counter()
+        try:
+            result = await asyncio.wait_for(
+                deepseek.chat_json(
+                    system_prompt=SYSTEM_PROMPT,
+                    user_message=USER_MESSAGE_TEMPLATE.format(jd_text=raw_text),
+                ),
+                timeout=settings.jd_extract_timeout_seconds,
+            )
+            structured_data = ParsedJD(**result)
+        except asyncio.TimeoutError:
+            logger.warning(
+                "DeepSeek JD 后台解析超时（%.1fs），回退到最小结构化数据",
+                settings.jd_extract_timeout_seconds,
+            )
+            structured_data = ParsedJD(title=title, department=department, location=location)
+        except Exception as e:
+            logger.warning(f"DeepSeek JD 后台解析失败: {e}")
+            structured_data = ParsedJD(title=title, department=department, location=location)
+        logger.info("JD 后台解析完成，耗时 %.2fs", time.perf_counter() - parse_start)
+
+        chunks = _build_jd_chunks(structured_data, raw_text)
+        embeddings = []
+        if chunks:
+            emb_svc = get_embedding_service()
+            chunk_texts = [c["chunk_text"] for c in chunks]
+            try:
+                embed_start = time.perf_counter()
+                embeddings = emb_svc.encode(chunk_texts)
+                logger.info("JD 后台 embedding 完成，耗时 %.2fs", time.perf_counter() - embed_start)
+            except Exception as e:
+                logger.warning(f"JD 后台 embedding 失败，跳过向量化: {e}")
+                embeddings = [None] * len(chunks)
+
+        async with AsyncSessionLocal() as bg_session:
+            result = await bg_session.execute(select(JobDescription).where(JobDescription.id == jd_id))
+            jd = result.scalar_one_or_none()
+            if not jd:
+                return
+
+            jd.structured_data = structured_data.model_dump()
+            await bg_session.execute(sa_delete(JDChunk).where(JDChunk.jd_id == jd_id))
+
+            for i, chunk in enumerate(chunks):
+                emb = embeddings[i] if i < len(embeddings) else None
+                bg_session.add(JDChunk(
+                    jd_id=jd.id,
+                    chunk_type=chunk["chunk_type"],
+                    chunk_text=chunk["chunk_text"],
+                    embedding=_serialize_embedding(emb) if emb is not None else None,
+                ))
+
+            await bg_session.commit()
+    except Exception as e:
+        logger.error(f"JD 后台处理失败: {e}")

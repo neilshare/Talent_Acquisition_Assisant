@@ -2,14 +2,16 @@
 
 import asyncio
 import logging
+import time
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Security, UploadFile, File
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Security, UploadFile, File
 from fastapi.security import HTTPAuthorizationCredentials
-from sqlalchemy import select
+from sqlalchemy import delete as sa_delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import SQLAlchemyError
 
-from app.database import get_session
+from app.database import AsyncSessionLocal, get_session
 from app.config import settings
 from app.middleware.auth import require_auth, security_scheme
 from app.services.search import _serialize_embedding
@@ -33,6 +35,7 @@ router = APIRouter()
 
 @router.post("/upload", response_model=ResumeUploadResponse)
 async def upload_resume(
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     session: AsyncSession = Depends(get_session),
     _: bool = Depends(require_auth),
@@ -48,7 +51,9 @@ async def upload_resume(
     if len(file_bytes) > 10 * 1024 * 1024:
         raise HTTPException(400, "文件大小不能超过 10 MB")
     try:
+        extract_start = time.perf_counter()
         raw_text, source_hash = extract_text(filename, file_bytes)
+        logger.info("简历文本抽取完成，耗时 %.2fs", time.perf_counter() - extract_start)
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -60,30 +65,17 @@ async def upload_resume(
         raise HTTPException(409, "该文件已上传过（文件内容重复）")
 
     # 4. PII 识别与脱敏
+    pii_start = time.perf_counter()
     redacted_text, pii_data = pii_service.redact_pii(raw_text)
+    logger.info("简历 PII 脱敏完成，耗时 %.2fs", time.perf_counter() - pii_start)
 
-    # 5. 调用 DeepSeek 提取结构化信息（在 DB 写操作之前）
-    structured_data, parse_confidence = await _parse_resume_with_timeout(redacted_text)
-
-    # 6. 预建文本块和向量（在 DB 事务之前）
-    chunks = _build_chunks(structured_data, raw_text)
-    embeddings = []
-    if chunks:
-        emb_svc = get_embedding_service()
-        chunk_texts = [c["chunk_text"] for c in chunks]
-        try:
-            embeddings = emb_svc.encode(chunk_texts)
-        except Exception as e:
-            logger.warning(f"Embedding 生成失败，跳过向量化: {e}")
-            embeddings = [None] * len(chunks)
-
-    # 7. 存储到数据库（短事务）
+    # 5. 先存最小记录，再把慢任务放到后台
     resume = Resume(
         source_hash=source_hash,
         original_filename=filename,
         raw_text=raw_text,
-        structured_data=structured_data.model_dump(),
-        parse_confidence=parse_confidence,
+        structured_data=ParsedResume().model_dump(),
+        parse_confidence=None,
     )
     session.add(resume)
     await session.flush()
@@ -97,26 +89,19 @@ async def upload_resume(
     )
     session.add(resume_pii)
 
-    for i, chunk in enumerate(chunks):
-        emb = embeddings[i] if i < len(embeddings) else None
-        session.add(ResumeChunk(
-            resume_id=resume.id,
-            chunk_type=chunk["chunk_type"],
-            chunk_text=chunk["chunk_text"],
-            embedding=_serialize_embedding(emb) if emb is not None else None,
-        ))
-
     try:
         await session.commit()
     except IntegrityError:
         await session.rollback()
         raise HTTPException(409, "该文件已上传过（文件内容重复）")
 
+    background_tasks.add_task(_process_resume_ingest, str(resume.id), raw_text, redacted_text)
+
     return ResumeUploadResponse(
         resume_id=resume.id,
         filename=filename,
-        parse_confidence=parse_confidence,
-        structured_data=structured_data,
+        parse_confidence=None,
+        structured_data=ParsedResume(),
     )
 
 
@@ -314,3 +299,49 @@ def _build_chunks(data: ParsedResume, raw_text: str) -> list[dict]:
         chunks.append({"chunk_type": "certifications", "chunk_text": "证书：" + "、".join(data.certifications)})
 
     return chunks
+
+
+async def _process_resume_ingest(resume_id: str, raw_text: str, redacted_text: str) -> None:
+    """后台补全简历解析和 embedding。"""
+    try:
+        parse_start = time.perf_counter()
+        structured_data, parse_confidence = await _parse_resume_with_timeout(redacted_text)
+        logger.info("简历后台解析完成，耗时 %.2fs", time.perf_counter() - parse_start)
+
+        chunks = _build_chunks(structured_data, raw_text)
+        embeddings = []
+        if chunks:
+            emb_svc = get_embedding_service()
+            chunk_texts = [c["chunk_text"] for c in chunks]
+            try:
+                embed_start = time.perf_counter()
+                embeddings = emb_svc.encode(chunk_texts)
+                logger.info("简历后台 embedding 完成，耗时 %.2fs", time.perf_counter() - embed_start)
+            except Exception as e:
+                logger.warning(f"简历后台 embedding 失败，跳过向量化: {e}")
+                embeddings = [None] * len(chunks)
+
+        async with AsyncSessionLocal() as bg_session:
+            result = await bg_session.execute(select(Resume).where(Resume.id == resume_id))
+            resume = result.scalar_one_or_none()
+            if not resume:
+                return
+
+            resume.structured_data = structured_data.model_dump()
+            resume.parse_confidence = parse_confidence
+            await bg_session.execute(sa_delete(ResumeChunk).where(ResumeChunk.resume_id == resume_id))
+
+            for i, chunk in enumerate(chunks):
+                emb = embeddings[i] if i < len(embeddings) else None
+                bg_session.add(ResumeChunk(
+                    resume_id=resume.id,
+                    chunk_type=chunk["chunk_type"],
+                    chunk_text=chunk["chunk_text"],
+                    embedding=_serialize_embedding(emb) if emb is not None else None,
+                ))
+
+            await bg_session.commit()
+    except SQLAlchemyError as e:
+        logger.error(f"简历后台持久化失败: {e}")
+    except Exception as e:
+        logger.error(f"简历后台处理失败: {e}")

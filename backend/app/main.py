@@ -1,6 +1,7 @@
 """FastAPI 应用入口"""
 
 import logging
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -18,7 +19,10 @@ async def lifespan(app: FastAPI):
     validate_runtime_settings()
 
     from app.services.embedding import get_embedding_service
-    get_embedding_service()
+    emb_svc = get_embedding_service()
+    start = time.perf_counter()
+    _ = emb_svc.model
+    logger.info("Embedding 模型预热完成，用时 %.2fs", time.perf_counter() - start)
 
     # 初始化 FTS5 全文搜索虚拟表（避免运行时并发创建）
     from app.database import AsyncSessionLocal
