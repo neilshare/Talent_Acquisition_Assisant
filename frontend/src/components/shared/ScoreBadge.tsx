@@ -25,7 +25,7 @@ export function ScoreBadge({ score, showProgress = true, size = "md" }: ScoreBad
         style={{ fontSize, lineHeight: 1.15 }}
       >
         {Math.round(score)}
-        <Text component="span" c="gray.5" size="md" fw={500}>
+        <Text component="span" c="dimmed" size="md" fw={500}>
           /100
         </Text>
       </Text>

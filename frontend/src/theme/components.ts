@@ -2,24 +2,24 @@ import type { MantineTheme, MantineThemeOverride } from '@mantine/core';
 
 export const componentOverrides: MantineThemeOverride['components'] = {
   AppShell: {
-    styles: (theme: MantineTheme) => ({
+    styles: (_theme: MantineTheme) => ({
       root: {
         position: 'relative',
       },
       header: {
-        background: 'rgba(8, 13, 22, 0.92)',
+        background: 'var(--agent-header-bg)',
         backdropFilter: 'blur(12px)',
-        borderBottom: `1px solid ${theme.colors.dark[4]}`,
+        borderBottom: '1px solid var(--agent-border)',
       },
       navbar: {
-        background: 'rgba(12, 18, 28, 0.94)',
+        background: 'var(--agent-navbar-bg)',
         backdropFilter: 'blur(12px)',
-        borderRight: `1px solid ${theme.colors.dark[4]}`,
+        borderRight: '1px solid var(--agent-border)',
       },
       main: {
         background: 'transparent',
         minHeight: '100vh',
-        color: theme.white,
+        color: 'var(--agent-text)',
       },
     }),
   },
@@ -29,12 +29,12 @@ export const componentOverrides: MantineThemeOverride['components'] = {
       shadow: 'sm',
       padding: 'lg',
     },
-    styles: (theme: MantineTheme) => ({
+    styles: () => ({
       root: {
-        border: `1px solid ${theme.colors.dark[4]}`,
-        background: 'rgba(14, 20, 32, 0.82)',
+        border: '1px solid var(--agent-border)',
+        background: 'var(--agent-panel-bg)',
         backdropFilter: 'blur(14px)',
-        boxShadow: '0 18px 40px rgba(0, 0, 0, 0.28)',
+        boxShadow: '0 16px 36px rgba(15, 23, 42, 0.08)',
       },
     }),
   },
@@ -43,10 +43,10 @@ export const componentOverrides: MantineThemeOverride['components'] = {
       radius: 'lg',
       p: 'lg',
     },
-    styles: (theme: MantineTheme) => ({
+    styles: () => ({
       root: {
-        border: `1px solid ${theme.colors.dark[4]}`,
-        background: 'rgba(14, 20, 32, 0.82)',
+        border: '1px solid var(--agent-border)',
+        background: 'var(--agent-panel-bg)',
         backdropFilter: 'blur(14px)',
       },
     }),
@@ -85,11 +85,11 @@ export const componentOverrides: MantineThemeOverride['components'] = {
       root: {
         borderRadius: theme.radius.md,
         marginBottom: theme.spacing.xs,
-        color: theme.colors.gray[4],
+        color: 'var(--agent-muted)',
         transition: 'background-color 140ms ease, color 140ms ease',
         '&[data-active="true"]': {
-          background: theme.colors.cyan[7],
-          color: theme.white,
+          background: 'var(--agent-active-surface)',
+          color: 'var(--agent-text)',
         },
       },
     }),
@@ -99,12 +99,12 @@ export const componentOverrides: MantineThemeOverride['components'] = {
       radius: 'lg',
       size: 'lg',
     },
-    styles: (theme: MantineTheme) => ({
+    styles: () => ({
       content: {
-        border: `1px solid ${theme.colors.dark[4]}`,
-        background: 'rgba(10, 16, 26, 0.96)',
+        border: '1px solid var(--agent-border)',
+        background: 'var(--agent-modal-bg)',
         backdropFilter: 'blur(14px)',
-        boxShadow: '0 28px 80px rgba(0, 0, 0, 0.42)',
+        boxShadow: '0 28px 80px rgba(15, 23, 42, 0.18)',
       },
     }),
   },
@@ -113,34 +113,34 @@ export const componentOverrides: MantineThemeOverride['components'] = {
       tab: {
         borderRadius: theme.radius.lg,
         fontWeight: 700,
-        color: theme.colors.gray[4],
+        color: 'var(--agent-muted)',
         '&[data-active="true"]': {
-          background: theme.colors.cyan[7],
-          color: theme.white,
+          background: 'var(--agent-active-surface)',
+          color: 'var(--agent-text)',
         },
       },
       list: {
         gap: theme.spacing.xs,
-        background: 'rgba(14, 20, 32, 0.72)',
+        background: 'var(--agent-panel-soft)',
         padding: theme.spacing.xs,
         borderRadius: theme.radius.lg,
-        border: `1px solid ${theme.colors.dark[4]}`,
+        border: '1px solid var(--agent-border-soft)',
       },
     }),
   },
   SegmentedControl: {
     styles: (theme: MantineTheme) => ({
       root: {
-        background: 'rgba(14, 20, 32, 0.72)',
+        background: 'var(--agent-panel-soft)',
         padding: theme.spacing.xs,
-        border: `1px solid ${theme.colors.dark[4]}`,
+        border: '1px solid var(--agent-border-soft)',
       },
       label: {
         fontWeight: 700,
       },
       indicator: {
         borderRadius: `calc(${theme.radius.lg} - 2px)`,
-        background: theme.colors.cyan[7],
+        background: 'var(--mantine-color-cyan-6)',
       },
     }),
   },
@@ -148,15 +148,15 @@ export const componentOverrides: MantineThemeOverride['components'] = {
     styles: (theme: MantineTheme) => ({
       input: {
         borderRadius: theme.radius.lg,
-        background: 'rgba(14, 20, 32, 0.86)',
-        borderColor: theme.colors.dark[4],
-        color: theme.white,
+        background: 'var(--agent-input-bg)',
+        borderColor: 'var(--agent-border)',
+        color: 'var(--agent-text)',
         boxShadow: 'none',
       },
       dropdown: {
         borderRadius: theme.radius.lg,
         overflow: 'hidden',
-        background: theme.colors.dark[7],
+        background: 'var(--agent-panel-strong)',
       },
     }),
   },
@@ -164,22 +164,22 @@ export const componentOverrides: MantineThemeOverride['components'] = {
     defaultProps: {
       radius: 'lg',
     },
-    styles: (theme: MantineTheme) => ({
+    styles: () => ({
       input: {
         boxShadow: 'none',
-        background: 'rgba(14, 20, 32, 0.86)',
-        borderColor: theme.colors.dark[4],
-        color: theme.white,
+        background: 'var(--agent-input-bg)',
+        borderColor: 'var(--agent-border)',
+        color: 'var(--agent-text)',
       },
     }),
   },
   Textarea: {
-    styles: (theme: MantineTheme) => ({
+    styles: () => ({
       input: {
         boxShadow: 'none',
-        background: 'rgba(14, 20, 32, 0.86)',
-        borderColor: theme.colors.dark[4],
-        color: theme.white,
+        background: 'var(--agent-input-bg)',
+        borderColor: 'var(--agent-border)',
+        color: 'var(--agent-text)',
       },
     }),
   },
@@ -188,22 +188,22 @@ export const componentOverrides: MantineThemeOverride['components'] = {
       table: {
         borderCollapse: 'separate',
         borderSpacing: 0,
-        color: theme.white,
+        color: 'var(--agent-text)',
       },
       th: {
-        background: theme.colors.dark[6],
-        color: theme.colors.gray[2],
+        background: 'var(--agent-table-head)',
+        color: 'var(--agent-text)',
         fontWeight: 700,
         textTransform: 'uppercase',
         letterSpacing: '0.08em',
         fontSize: theme.fontSizes.xs,
       },
       td: {
-        borderTop: `1px solid ${theme.colors.dark[4]}`,
+        borderTop: '1px solid var(--agent-border-soft)',
       },
       tr: {
         '&:hover td': {
-          background: theme.colors.dark[5],
+          background: 'var(--agent-subtle-hover)',
         },
       },
     }),
@@ -211,10 +211,10 @@ export const componentOverrides: MantineThemeOverride['components'] = {
   Accordion: {
     styles: (theme: MantineTheme) => ({
       item: {
-        border: `1px solid ${theme.colors.dark[4]}`,
+        border: '1px solid var(--agent-border)',
         borderRadius: theme.radius.lg,
         overflow: 'hidden',
-        background: 'rgba(14, 20, 32, 0.72)',
+        background: 'var(--agent-panel-soft)',
       },
       control: {
         paddingTop: theme.spacing.md,

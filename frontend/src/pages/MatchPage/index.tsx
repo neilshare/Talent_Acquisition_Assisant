@@ -23,7 +23,7 @@ function CandidateCard({ candidate }: { candidate: CandidateMatchInfo }) {
           <Badge size="md" radius="sm" variant="filled" color="cyan">
             #{candidate.rank}
           </Badge>
-          <Text size="md" c="gray.4" style={{ fontFamily: "monospace" }}>
+          <Text size="md" c="dimmed" style={{ fontFamily: "monospace" }}>
             {candidate.resume_id.slice(0, 8)}...
           </Text>
         </Group>
@@ -38,7 +38,7 @@ function CandidateCard({ candidate }: { candidate: CandidateMatchInfo }) {
         </Group>
       </Group>
 
-      <Text size="md" c="gray.4" mb="xs">
+      <Text size="md" c="dimmed" mb="xs">
         Decision confidence: {(candidate.decision_confidence * 100).toFixed(0)}%
       </Text>
       <Text size="md" mb="md" lineClamp={3}>
@@ -76,7 +76,7 @@ function CandidateCard({ candidate }: { candidate: CandidateMatchInfo }) {
               {candidate.matched_skills.map((s) => (
                 <Group key={s.skill} justify="space-between">
                   <Text size="md">{s.skill}</Text>
-                  <Text size="sm" c="gray.5">
+                  <Text size="sm" c="dimmed">
                     {t("match.confidence")}: {(s.confidence * 100).toFixed(0)}%
                   </Text>
                 </Group>
@@ -238,7 +238,7 @@ export function MatchPage() {
         <Center py="xl">
           <Stack align="center" gap="md">
             <Loader size="lg" />
-            <Text c="gray.4" size="md">
+            <Text c="dimmed" size="md">
               {t("match.searching")}
             </Text>
           </Stack>
@@ -249,13 +249,13 @@ export function MatchPage() {
         <>
           {result.benchmark_count > 0 && (
             <Card withBorder radius="lg" mb="lg" p="md">
-              <Text size="md" fw={700} c="gray.0">
+              <Text size="md" fw={700}>
                 {t("match.benchmarks")} - {result.positive_benchmark_count} HIRED / {result.negative_benchmark_count} REJECTED
               </Text>
             </Card>
           )}
 
-          <Text size="md" c="gray.4" mb="md">
+          <Text size="md" c="dimmed" mb="md">
             {t("match.candidate_count", { count: result.ranked_candidates.length })}
           </Text>
 

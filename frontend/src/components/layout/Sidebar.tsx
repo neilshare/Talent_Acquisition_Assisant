@@ -55,10 +55,10 @@ export function Sidebar() {
             <IconSparkles size={18} />
           </ThemeIcon>
           <Stack gap={2}>
-            <Text fw={700} size="md" c="gray.0">
+            <Text fw={700} size="md">
               Agent_TA
             </Text>
-            <Text size="sm" c="gray.5">
+            <Text size="sm" c="dimmed">
               Pipeline for hiring insights
             </Text>
           </Stack>
@@ -68,8 +68,8 @@ export function Sidebar() {
       <Stack gap="xs" style={{ flex: 1 }}>
         {sections.map((section, si) => (
           <div key={section.label}>
-            {si > 0 && <Divider my="xs" color="dark.4" />}
-            <Text size="sm" fw={700} c="gray.5" tt="uppercase" px="sm" py={4} mt={si > 0 ? 4 : 0}>
+            {si > 0 && <Divider my="xs" style={{ borderColor: "var(--agent-border-soft)" }} />}
+            <Text size="sm" fw={700} c="dimmed" tt="uppercase" px="sm" py={4} mt={si > 0 ? 4 : 0}>
               {section.label}
             </Text>
             {section.items.map((item) => (

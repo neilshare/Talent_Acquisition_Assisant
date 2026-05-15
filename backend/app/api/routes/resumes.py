@@ -1,11 +1,11 @@
 """简历管理 API"""
 
-import json
+import asyncio
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Security, UploadFile, File
 from fastapi.security import HTTPAuthorizationCredentials
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,8 +43,10 @@ async def upload_resume(
     if not any(filename.lower().endswith(ext) for ext in (".pdf", ".docx", ".txt")):
         raise HTTPException(400, "仅支持 PDF、DOCX、TXT 格式")
 
-    # 2. 读取文件并提取文本
+    # 2. 读取文件并提取文本（限制最大 10 MB）
     file_bytes = await file.read()
+    if len(file_bytes) > 10 * 1024 * 1024:
+        raise HTTPException(400, "文件大小不能超过 10 MB")
     try:
         raw_text, source_hash = extract_text(filename, file_bytes)
     except ValueError as e:
@@ -61,25 +63,19 @@ async def upload_resume(
     redacted_text, pii_data = pii_service.redact_pii(raw_text)
 
     # 5. 调用 DeepSeek 提取结构化信息（在 DB 写操作之前）
-    try:
-        result = await deepseek.chat_json(
-            system_prompt=SYSTEM_PROMPT,
-            user_message=USER_MESSAGE_TEMPLATE.format(resume_text=redacted_text),
-        )
-        structured_data = ParsedResume(**result)
-        parse_confidence = _calc_parse_confidence(structured_data)
-    except Exception as e:
-        logger.warning(f"DeepSeek 简历解析失败，使用空结构: {e}")
-        structured_data = ParsedResume()
-        parse_confidence = 0.0
+    structured_data, parse_confidence = await _parse_resume_with_timeout(redacted_text)
 
     # 6. 预建文本块和向量（在 DB 事务之前）
-    chunks = _build_chunks(None, structured_data, raw_text)
+    chunks = _build_chunks(structured_data, raw_text)
     embeddings = []
     if chunks:
         emb_svc = get_embedding_service()
         chunk_texts = [c["chunk_text"] for c in chunks]
-        embeddings = emb_svc.encode(chunk_texts)
+        try:
+            embeddings = emb_svc.encode(chunk_texts)
+        except Exception as e:
+            logger.warning(f"Embedding 生成失败，跳过向量化: {e}")
+            embeddings = [None] * len(chunks)
 
     # 7. 存储到数据库（短事务）
     resume = Resume(
@@ -102,11 +98,12 @@ async def upload_resume(
     session.add(resume_pii)
 
     for i, chunk in enumerate(chunks):
+        emb = embeddings[i] if i < len(embeddings) else None
         session.add(ResumeChunk(
             resume_id=resume.id,
             chunk_type=chunk["chunk_type"],
             chunk_text=chunk["chunk_text"],
-            embedding=_serialize_embedding(embeddings[i]) if i < len(embeddings) else None,
+            embedding=_serialize_embedding(emb) if emb is not None else None,
         ))
 
     try:
@@ -205,7 +202,9 @@ async def delete_resume(
     session: AsyncSession = Depends(get_session),
     _: bool = Depends(require_auth),
 ):
-    """删除简历及其关联数据（PII、chunks、outcomes）"""
+    """删除简历及其关联数据（PII、chunks、outcomes、historical_hires）"""
+    from sqlalchemy import delete as sa_delete
+
     result = await session.execute(
         select(Resume).where(Resume.id == resume_id)
     )
@@ -213,7 +212,14 @@ async def delete_resume(
     if not resume:
         raise HTTPException(404, "简历不存在")
 
-    await session.delete(resume)
+    # aiosqlite 下显式删除关联记录，避免依赖批量级联行为
+    from app.models.db import CandidateOutcome, HistoricalHire
+
+    for table in (CandidateOutcome, HistoricalHire, ResumePII):
+        await session.execute(sa_delete(table).where(table.resume_id == resume_id))
+    # 由 rc_fts_delete 触发器同步清理 resume_chunks_fts；手动删 FTS 行会让后续 chunk 删除失败
+    await session.execute(sa_delete(ResumeChunk).where(ResumeChunk.resume_id == resume_id))
+    await session.execute(sa_delete(Resume).where(Resume.id == resume_id))
     await session.commit()
     return {"deleted": str(resume_id)}
 
@@ -258,7 +264,30 @@ def _calc_parse_confidence(data: ParsedResume) -> float:
     return round(score / weight, 2) if weight > 0 else 0.0
 
 
-def _build_chunks(resume_id: str | None, data: ParsedResume, raw_text: str) -> list[dict]:
+async def _parse_resume_with_timeout(redacted_text: str) -> tuple[ParsedResume, float]:
+    """Call DeepSeek for resume parsing with a route-level timeout and safe fallback."""
+    try:
+        result = await asyncio.wait_for(
+            deepseek.chat_json(
+                system_prompt=SYSTEM_PROMPT,
+                user_message=USER_MESSAGE_TEMPLATE.format(resume_text=redacted_text),
+            ),
+            timeout=settings.resume_extract_timeout_seconds,
+        )
+        structured_data = ParsedResume(**result)
+        return structured_data, _calc_parse_confidence(structured_data)
+    except asyncio.TimeoutError:
+        logger.warning(
+            "DeepSeek 简历解析超时（%.1fs），使用空结构",
+            settings.resume_extract_timeout_seconds,
+        )
+        return ParsedResume(), 0.0
+    except Exception as e:
+        logger.warning(f"DeepSeek 简历解析失败，使用空结构: {e}")
+        return ParsedResume(), 0.0
+
+
+def _build_chunks(data: ParsedResume, raw_text: str) -> list[dict]:
     """将结构化简历数据拆分为文本块。始终包含 raw_text 块以确保可搜索性。"""
     chunks = []
 

@@ -1,11 +1,13 @@
 """JD 管理 API"""
 
+import asyncio
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.database import get_session
 from app.middleware.auth import require_auth
 from app.services.search import _serialize_embedding
@@ -34,6 +36,8 @@ async def parse_jd_file(
         raise HTTPException(400, f"不支持的文件格式，仅支持 {', '.join(allowed_extensions)}")
 
     file_bytes = await file.read()
+    if len(file_bytes) > 5 * 1024 * 1024:
+        raise HTTPException(400, "文件大小不能超过 5 MB")
 
     try:
         text, _ = extract_text(filename, file_bytes)
@@ -55,11 +59,20 @@ async def create_jd(
     """创建职位描述"""
     # 1. 调用 DeepSeek 提取结构化需求
     try:
-        result = await deepseek.chat_json(
-            system_prompt=SYSTEM_PROMPT,
-            user_message=USER_MESSAGE_TEMPLATE.format(jd_text=req.raw_text),
+        result = await asyncio.wait_for(
+            deepseek.chat_json(
+                system_prompt=SYSTEM_PROMPT,
+                user_message=USER_MESSAGE_TEMPLATE.format(jd_text=req.raw_text),
+            ),
+            timeout=settings.jd_extract_timeout_seconds,
         )
         structured_data = ParsedJD(**result)
+    except asyncio.TimeoutError:
+        logger.warning(
+            "DeepSeek JD 解析超时（%.1fs），回退到最小结构化数据",
+            settings.jd_extract_timeout_seconds,
+        )
+        structured_data = ParsedJD(title=req.title)
     except Exception as e:
         logger.warning(f"DeepSeek JD 解析失败: {e}")
         structured_data = ParsedJD(title=req.title)
@@ -80,14 +93,18 @@ async def create_jd(
     if chunks:
         emb_svc = get_embedding_service()
         chunk_texts = [c["chunk_text"] for c in chunks]
-        embeddings = emb_svc.encode(chunk_texts)
+        try:
+            embeddings = emb_svc.encode(chunk_texts)
+        except Exception as e:
+            logger.warning(f"Embedding 生成失败，跳过向量化: {e}")
+            embeddings = [None] * len(chunks)
 
         for i, chunk in enumerate(chunks):
             session.add(JDChunk(
                 jd_id=jd.id,
                 chunk_type=chunk["chunk_type"],
                 chunk_text=chunk["chunk_text"],
-                embedding=embeddings[i],
+                embedding=_serialize_embedding(embeddings[i]) if embeddings[i] is not None else None,
             ))
 
     await session.commit()
@@ -182,20 +199,26 @@ async def update_jd(
     if "raw_text" in updates:
         jd.raw_text = updates.pop("raw_text")
         try:
-            result_parsed = await deepseek.chat_json(
-                system_prompt=SYSTEM_PROMPT,
-                user_message=USER_MESSAGE_TEMPLATE.format(jd_text=jd.raw_text),
+            result_parsed = await asyncio.wait_for(
+                deepseek.chat_json(
+                    system_prompt=SYSTEM_PROMPT,
+                    user_message=USER_MESSAGE_TEMPLATE.format(jd_text=jd.raw_text),
+                ),
+                timeout=settings.jd_extract_timeout_seconds,
             )
             jd.structured_data = ParsedJD(**result_parsed).model_dump()
+        except asyncio.TimeoutError:
+            logger.warning(
+                "DeepSeek JD 重解析超时（%.1fs），回退到最小结构化数据",
+                settings.jd_extract_timeout_seconds,
+            )
+            jd.structured_data = ParsedJD(title=jd.title).model_dump()
         except Exception as e:
             logger.warning(f"DeepSeek JD 解析失败: {e}")
             jd.structured_data = ParsedJD(title=jd.title).model_dump()
 
         # 重新生成 chunks 和 embeddings
         structured = ParsedJD(**jd.structured_data)
-        await session.execute(
-            select(JDChunk).where(JDChunk.jd_id == jd_id)
-        )
         # 删除旧 chunks
         from sqlalchemy import delete as sa_delete
         await session.execute(
@@ -205,13 +228,17 @@ async def update_jd(
         if chunks:
             emb_svc = get_embedding_service()
             chunk_texts = [c["chunk_text"] for c in chunks]
-            embeddings = emb_svc.encode(chunk_texts)
+            try:
+                embeddings = emb_svc.encode(chunk_texts)
+            except Exception as e:
+                logger.warning(f"Embedding 生成失败，跳过向量化: {e}")
+                embeddings = [None] * len(chunks)
             for i, chunk in enumerate(chunks):
                 session.add(JDChunk(
                     jd_id=jd.id,
                     chunk_type=chunk["chunk_type"],
                     chunk_text=chunk["chunk_text"],
-                    embedding=_serialize_embedding(embeddings[i]),
+                    embedding=_serialize_embedding(embeddings[i]) if embeddings[i] is not None else None,
                 ))
 
     # 更新其他字段

@@ -9,6 +9,18 @@ from sqlalchemy.orm import sessionmaker
 from app.config import settings
 from app.models.db import Base
 
+
+def validate_sqlite_database_url(database_url: str) -> None:
+    """Agent_TA currently supports only SQLite + sqlite-vec as its database stack."""
+    if not database_url.startswith("sqlite+aiosqlite:///"):
+        raise RuntimeError(
+            "Agent_TA is configured for SQLite + sqlite-vec only. "
+            f"Received DATABASE_URL={database_url!r}."
+        )
+
+
+validate_sqlite_database_url(settings.database_url)
+
 # 确保 data/ 目录存在
 _data_dir = os.path.dirname(settings.database_url.replace("sqlite+aiosqlite:///", ""))
 if _data_dir and not os.path.exists(_data_dir):
@@ -26,6 +38,7 @@ def _on_connect(dbapi_connection, _connection_record):
     # dbapi_connection 是 AsyncAdapt_aiosqlite_connection
     #   其 _connection 是 aiosqlite.Connection
     #     其 _connection 是原生 sqlite3.Connection
+    # NOTE: 依赖 aiosqlite 内部实现细节，升级 aiosqlite 时需要验证此路径
     raw_conn = dbapi_connection._connection._connection
 
     raw_conn.enable_load_extension(True)

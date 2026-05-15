@@ -250,7 +250,7 @@ export function ResumePage() {
             <Text size="md" fw={700}>
               {t("resume.upload_progress")}
             </Text>
-            <Text size="sm" c="gray.5">
+            <Text size="sm" c="dimmed">
               {uploadProgress.current}/{uploadProgress.total}
             </Text>
           </Group>
@@ -264,10 +264,10 @@ export function ResumePage() {
       )}
 
       <SegmentedControl
-        data={statusTabs.map((tab) => tab.label)}
-        value={statusTabs.find((t) => t.value === currentStatus)?.label || statusTabs[0].label}
-        onChange={(label) => {
-          const tab = statusTabs.find((t) => t.label === label);
+        data={statusTabs}
+        value={currentStatus}
+        onChange={(value) => {
+          const tab = statusTabs.find((t) => t.value === value);
           if (tab) setCurrentStatus(tab.value);
         }}
         mb="md"
@@ -315,7 +315,7 @@ export function ResumePage() {
               </Group>
             </Paper>
 
-            <Text size="md" c="gray.4">
+            <Text size="md" c="dimmed">
               {detail.structured_data.total_years_experience != null
                 ? `${detail.structured_data.total_years_experience} ${t("resume.years_short")} · ${detail.structured_data.location || ""}`
                 : detail.structured_data.location}
@@ -343,7 +343,7 @@ export function ResumePage() {
                       <Text size="md" fw={600}>
                         {exp.title} @ {exp.company}
                       </Text>
-                      <Text size="sm" c="gray.5">
+                      <Text size="sm" c="dimmed">
                         {exp.start_date} — {exp.end_date}
                       </Text>
                       <Text size="sm" mt={4}>
@@ -357,12 +357,12 @@ export function ResumePage() {
 
             {detail.raw_text && (
               <Paper withBorder radius="lg" p="md">
-                <Text size="sm" c="gray.5" tt="uppercase" fw={700} mb="xs">
+                <Text size="sm" c="dimmed" tt="uppercase" fw={700} mb="xs">
                   {t("resume.raw_text")}
                 </Text>
                 <Text
                   size="sm"
-                  c="gray.3"
+                  c="gray.8"
                   style={{
                     maxHeight: 200,
                     overflowY: "auto",

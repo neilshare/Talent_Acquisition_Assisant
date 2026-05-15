@@ -5,12 +5,17 @@ from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///data/agent_ta.db"
+    environment: str = "development"
 
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
-    deepseek_model: str = "deepseek-chat"
+    deepseek_model: str = "deepseek-v4-pro"
+    resume_extract_timeout_seconds: float = 30.0
+    jd_extract_timeout_seconds: float = 6.0
+    match_rank_timeout_seconds: float = 90.0
 
     # API 认证（留空表示允许所有请求，仅用于开发环境）
+    allow_unauthenticated_dev: bool = True
     auth_api_key: str = ""
 
     # CORS
@@ -19,6 +24,8 @@ class Settings(BaseSettings):
     # Embedding 模型
     embedding_model_name: str = "BAAI/bge-m3"
     embedding_dim: int = 1024
+    # 本地模型路径（设置后跳过 HF 下载，直接从本地加载）
+    local_embedding_model_path: str = ""
 
     # 检索参数
     top_k_candidates: int = 50
@@ -33,3 +40,15 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def validate_runtime_settings() -> None:
+    """Fail fast on unsafe production configuration."""
+    if settings.environment.lower() != "production":
+        return
+
+    if not settings.auth_api_key:
+        raise RuntimeError("AUTH_API_KEY is required in production")
+
+    if settings.pii_encryption_key == "dev-only-change-in-production-32bytes!":
+        raise RuntimeError("PII_ENCRYPTION_KEY must be changed in production")

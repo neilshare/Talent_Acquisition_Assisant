@@ -1,8 +1,8 @@
 """Candidate matching API."""
 
+import asyncio
 import json
 import logging
-from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
@@ -56,7 +56,7 @@ async def run_match(
     )
     benchmarks = positive_benchmarks + negative_benchmarks
 
-    candidate_ids = [UUID(c["resume_id"]) for c in candidates]
+    candidate_ids = [c["resume_id"] for c in candidates]
     resume_map: dict[str, Resume] = {}
     if candidate_ids:
         resume_result = await session.execute(
@@ -70,30 +70,39 @@ async def run_match(
     )
 
     try:
-        llm_result = await deepseek.chat_json(
-            system_prompt=SYSTEM_PROMPT,
-            user_message=USER_MESSAGE_TEMPLATE.format(
-                jd_json=json.dumps(jd_structured, ensure_ascii=False, indent=2),
-                positive_benchmarks_json=json.dumps(
-                    _build_benchmark_payload(positive_benchmarks),
-                    ensure_ascii=False,
-                    indent=2,
+        llm_result = await asyncio.wait_for(
+            deepseek.chat_json(
+                system_prompt=SYSTEM_PROMPT,
+                user_message=USER_MESSAGE_TEMPLATE.format(
+                    jd_json=json.dumps(jd_structured, ensure_ascii=False, indent=2),
+                    positive_benchmarks_json=json.dumps(
+                        _build_benchmark_payload(positive_benchmarks),
+                        ensure_ascii=False,
+                        indent=2,
+                    ),
+                    positive_benchmark_count=len(positive_benchmarks),
+                    negative_benchmarks_json=json.dumps(
+                        _build_benchmark_payload(negative_benchmarks),
+                        ensure_ascii=False,
+                        indent=2,
+                    ),
+                    negative_benchmark_count=len(negative_benchmarks),
+                    candidates_json=json.dumps(candidates_json, ensure_ascii=False, indent=2),
                 ),
-                positive_benchmark_count=len(positive_benchmarks),
-                negative_benchmarks_json=json.dumps(
-                    _build_benchmark_payload(negative_benchmarks),
-                    ensure_ascii=False,
-                    indent=2,
-                ),
-                negative_benchmark_count=len(negative_benchmarks),
-                candidates_json=json.dumps(candidates_json, ensure_ascii=False, indent=2),
+                max_tokens=8192,
             ),
-            max_tokens=8192,
+            timeout=settings.match_rank_timeout_seconds,
         )
         ranked = llm_result.get("ranked_candidates", [])
+    except asyncio.TimeoutError:
+        logger.error(
+            "DeepSeek ranking timed out after %.1fs",
+            settings.match_rank_timeout_seconds,
+        )
+        ranked = _build_fallback_ranking(candidates_for_llm, gate_map)
     except Exception as e:
         logger.error("DeepSeek ranking failed: %s", e)
-        ranked = _build_fallback_ranking(candidates_for_llm)
+        ranked = _build_fallback_ranking(candidates_for_llm, gate_map)
 
     ranked = _validate_and_repair_ranking(ranked, candidates_for_llm, gate_map)
 
@@ -133,7 +142,7 @@ async def list_matches(
     jd_ids = {mr.jd_id for mr in match_results}
     for mr in match_results:
         for bjd_id in mr.benchmark_jd_ids or []:
-            jd_ids.add(UUID(str(bjd_id)))
+            jd_ids.add(str(bjd_id))
 
     jd_map: dict[str, str] = {}
     if jd_ids:
@@ -160,7 +169,7 @@ async def list_matches(
 
 @router.get("/{match_id}", response_model=MatchResponse)
 async def get_match_result(
-    match_id: UUID,
+    match_id: str,
     session: AsyncSession = Depends(get_session),
 ):
     result = await session.execute(
@@ -239,28 +248,43 @@ def _build_benchmark_payload(benchmarks: list[dict]) -> list[dict]:
     return payload
 
 
-def _build_fallback_ranking(candidates: list[dict]) -> list[dict]:
-    return [
-        {
+def _build_fallback_ranking(candidates: list[dict], gate_map: dict[str, dict]) -> list[dict]:
+    result = []
+    for i, c in enumerate(candidates):
+        rid = c["resume_id"]
+        gate = gate_map.get(rid, {})
+        raw_score = _fallback_score_for_rank(i, len(candidates))
+        score = apply_gate_to_score(raw_score, gate)
+        must_have_pass = bool(gate.get("must_have_pass", True))
+        decision = decision_from_score(score, must_have_pass)
+        result.append({
             "rank": i + 1,
-            "resume_id": c["resume_id"],
-            "overall_score": min(round(float(c.get("score", 0)) * 100), 100),
-            "decision": "borderline",
+            "resume_id": rid,
+            "overall_score": score,
+            "decision": decision,
             "decision_confidence": 0.3,
-            "must_have_pass": True,
+            "must_have_pass": must_have_pass,
             "summary": f"Retrieval match score: {c.get('score', 0):.3f}. LLM ranking unavailable.",
             "matched_skills": [],
             "missing_skills": [],
-            "deal_breakers": [],
+            "deal_breakers": gate.get("failed_requirements", []),
             "strengths": [],
-            "gaps": [],
+            "gaps": gate.get("failed_requirements", []),
             "similar_hired_patterns": [],
             "similar_rejected_patterns": [],
             "risk_flags": ["LLM ranking unavailable"],
             "benchmark_comparison": "",
-        }
-        for i, c in enumerate(candidates)
-    ]
+        })
+    return result
+
+
+def _fallback_score_for_rank(index: int, total: int) -> float:
+    """Map retrieval rank to a human-readable score when LLM ranking is unavailable."""
+    if total <= 1:
+        return 82.0
+    high = 85.0
+    low = 55.0
+    return round(high - ((high - low) * index / (total - 1)), 1)
 
 
 def _validate_and_repair_ranking(
@@ -278,14 +302,15 @@ def _validate_and_repair_ranking(
         seen.add(rid)
         cleaned.append(_normalize_rank_item(item, rid, gate_map.get(rid, {}), candidate_score.get(rid, 0)))
 
-    for candidate in candidates:
+    total_candidates = len(candidates)
+    for index, candidate in enumerate(candidates):
         rid = candidate["resume_id"]
         if rid in seen:
             continue
         gate = gate_map.get(rid, {})
         fallback = {
             "resume_id": rid,
-            "overall_score": min(round(float(candidate.get("score", 0)) * 100), 100),
+            "overall_score": _fallback_score_for_rank(index, total_candidates),
             "summary": f"Retrieval match score: {candidate.get('score', 0):.3f}. LLM omitted this candidate.",
             "matched_skills": [],
             "missing_skills": [],

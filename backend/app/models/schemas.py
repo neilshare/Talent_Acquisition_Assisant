@@ -1,10 +1,7 @@
 """Pydantic 数据模型 (API 请求/响应)"""
 
 from datetime import date, datetime
-from uuid import UUID
-
 from typing import Literal
-
 from pydantic import BaseModel, Field
 
 
@@ -49,7 +46,7 @@ class ParsedResume(BaseModel):
 
 
 class ResumeUploadResponse(BaseModel):
-    resume_id: UUID
+    resume_id: str
     filename: str
     parse_confidence: float | None = None
     structured_data: ParsedResume | None = None
@@ -57,7 +54,7 @@ class ResumeUploadResponse(BaseModel):
 
 class ResumeBrief(BaseModel):
     """简历列表项（脱敏）"""
-    id: UUID
+    id: str
     original_filename: str
     most_recent_title: str = ""
     seniority_level: str = ""
@@ -73,8 +70,8 @@ OutcomeValue = Literal["hired", "rejected", "shortlisted", "interviewed", "withd
 
 
 class CandidateOutcomeCreate(BaseModel):
-    jd_id: UUID
-    resume_id: UUID
+    jd_id: str
+    resume_id: str
     outcome: OutcomeValue
     reason: str = ""
     decision_notes: str = ""
@@ -91,10 +88,10 @@ class CandidateOutcomeUpdate(BaseModel):
 
 
 class CandidateOutcomeResponse(BaseModel):
-    id: UUID
-    jd_id: UUID
+    id: str
+    jd_id: str
     jd_title: str = ""
-    resume_id: UUID
+    resume_id: str
     outcome: OutcomeValue
     reason: str = ""
     decision_notes: str = ""
@@ -107,7 +104,7 @@ class CandidateOutcomeResponse(BaseModel):
 
 class ResumeDetail(BaseModel):
     """简历详情（根据权限控制 PII 展示）"""
-    id: UUID
+    id: str
     original_filename: str
     raw_text: str = ""
     structured_data: ParsedResume | None = None
@@ -165,7 +162,7 @@ class JDUpdateRequest(BaseModel):
 
 
 class JDResponse(BaseModel):
-    id: UUID
+    id: str
     title: str
     raw_text: str = ""
     department: str = ""
@@ -180,18 +177,18 @@ class JDResponse(BaseModel):
 # ── 历史入职 ──
 
 class HistoricalHireCreate(BaseModel):
-    jd_id: UUID
-    resume_id: UUID
+    jd_id: str
+    resume_id: str
     hire_date: date | None = None
     performance_rating: str = ""
     source: str = "manual"
 
 
 class HistoricalHireResponse(BaseModel):
-    id: UUID
-    jd_id: UUID
+    id: str
+    jd_id: str
     jd_title: str = ""
-    resume_id: UUID
+    resume_id: str
     hire_date: date | None = None
     performance_rating: str = ""
     source: str = ""
@@ -203,13 +200,13 @@ class HistoricalHireResponse(BaseModel):
 # ── 匹配 ──
 
 class MatchRequest(BaseModel):
-    jd_id: UUID
+    jd_id: str
 
 
 class CandidateMatchInfo(BaseModel):
     """单个候选人的匹配详情"""
     rank: int
-    resume_id: UUID
+    resume_id: str
     overall_score: float  # 0-100
     decision: Literal["qualified", "borderline", "not_qualified"] = "borderline"
     decision_confidence: float = 0.0
@@ -227,8 +224,8 @@ class CandidateMatchInfo(BaseModel):
 
 
 class MatchResponse(BaseModel):
-    match_id: UUID
-    jd_id: UUID
+    match_id: str
+    jd_id: str
     jd_title: str = ""
     benchmark_jds: list[str] = Field(default_factory=list)  # 历史标杆 JD 标题
     benchmark_count: int = 0

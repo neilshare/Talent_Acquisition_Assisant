@@ -18,11 +18,14 @@ async def require_auth(
 ) -> bool:
     """验证 API 请求认证。
 
-    如果 settings.auth_api_key 为空（开发模式），跳过认证。
+    如果 settings.auth_api_key 为空且显式允许开发绕过，跳过认证。
     否则要求 Authorization: Bearer <auth_api_key> 头。
     """
-    if not settings.auth_api_key:
+    if not settings.auth_api_key and settings.allow_unauthenticated_dev:
         return True
+
+    if not settings.auth_api_key:
+        raise HTTPException(status_code=401, detail="Authentication is not configured")
 
     if credentials is None:
         raise HTTPException(status_code=401, detail="Missing Authorization header")

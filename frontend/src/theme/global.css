@@ -4,14 +4,68 @@ body,
   min-height: 100%;
 }
 
+html {
+  color-scheme: light;
+}
+
+html[data-mantine-color-scheme='dark'] {
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
   overflow-x: hidden;
   position: relative;
-  background: #0a0f16;
-  color: #e5e7eb;
+  background: var(--agent-page-bg);
+  color: var(--agent-text);
   font-size: 16px;
   line-height: 1.6;
+}
+
+:root {
+  --agent-page-bg:
+    radial-gradient(circle at top left, rgba(34, 211, 238, 0.12), transparent 34%),
+    radial-gradient(circle at top right, rgba(96, 165, 250, 0.12), transparent 28%),
+    linear-gradient(180deg, #f8fbff 0%, #eef4fb 100%);
+  --agent-shell-bg: rgba(255, 255, 255, 0.92);
+  --agent-panel-bg: rgba(255, 255, 255, 0.92);
+  --agent-panel-strong: #ffffff;
+  --agent-panel-soft: #f8fafc;
+  --agent-header-bg: rgba(255, 255, 255, 0.94);
+  --agent-navbar-bg: rgba(255, 255, 255, 0.9);
+  --agent-border: #d7e1ee;
+  --agent-border-soft: #e5edf5;
+  --agent-text: #0f172a;
+  --agent-muted: #475569;
+  --agent-subtle-hover: #eef4fb;
+  --agent-table-head: #f8fafc;
+  --agent-input-bg: rgba(255, 255, 255, 0.95);
+  --agent-modal-bg: rgba(255, 255, 255, 0.97);
+  --agent-page-glass: rgba(255, 255, 255, 0.88);
+  --agent-active-surface: rgba(34, 211, 238, 0.14);
+}
+
+html[data-mantine-color-scheme='dark'] {
+  --agent-page-bg:
+    radial-gradient(circle at top left, rgba(34, 211, 238, 0.1), transparent 30%),
+    radial-gradient(circle at top right, rgba(59, 130, 246, 0.16), transparent 24%),
+    linear-gradient(180deg, #09111d 0%, #0f172a 100%);
+  --agent-shell-bg: rgba(14, 20, 32, 0.82);
+  --agent-panel-bg: rgba(14, 20, 32, 0.82);
+  --agent-panel-strong: rgba(10, 16, 26, 0.96);
+  --agent-panel-soft: rgba(14, 20, 32, 0.72);
+  --agent-header-bg: rgba(8, 13, 22, 0.92);
+  --agent-navbar-bg: rgba(12, 18, 28, 0.94);
+  --agent-border: #223042;
+  --agent-border-soft: #1c2837;
+  --agent-text: #e5e7eb;
+  --agent-muted: #94a3b8;
+  --agent-subtle-hover: #162233;
+  --agent-table-head: #101826;
+  --agent-input-bg: rgba(14, 20, 32, 0.86);
+  --agent-modal-bg: rgba(10, 16, 26, 0.96);
+  --agent-page-glass: rgba(14, 20, 32, 0.88);
+  --agent-active-surface: rgba(34, 211, 238, 0.18);
 }
 
 #root {
@@ -30,5 +84,9 @@ a {
 }
 
 ::placeholder {
+  color: #64748b;
+}
+
+html[data-mantine-color-scheme='dark'] ::placeholder {
   color: #94a3b8;
 }

@@ -31,7 +31,7 @@ export function StatsCard({ icon, value, label, trend, trendValue, color }: Stat
       style={{
         position: "relative",
         overflow: "hidden",
-        background: "rgba(14, 20, 32, 0.88)",
+        background: "var(--agent-page-glass)",
       }}
     >
       <Box
@@ -46,10 +46,10 @@ export function StatsCard({ icon, value, label, trend, trendValue, color }: Stat
       />
       <Group justify="space-between" align="flex-start" pl={4} style={{ position: "relative" }}>
         <Stack gap={8}>
-          <Text size="sm" c="gray.5" tt="uppercase" fw={700} style={{ letterSpacing: "0.08em" }}>
+          <Text size="sm" c="dimmed" tt="uppercase" fw={700} style={{ letterSpacing: "0.08em" }}>
             {label}
           </Text>
-          <Text size="36px" fw={800} lh={1.05} c="gray.0">
+          <Text size="36px" fw={800} lh={1.05}>
             {value}
           </Text>
           {trend && trendValue && (

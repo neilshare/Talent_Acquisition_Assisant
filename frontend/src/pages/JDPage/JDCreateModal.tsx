@@ -128,7 +128,7 @@ export function JDCreateModal({ opened, onClose, onSuccess }: JDCreateModalProps
             >
               {selectedFile || t("jd.select_file")}
             </GradientButton>
-            <Text size="xs" c="gray.5">
+            <Text size="xs" c="dimmed">
               {t("jd.supported_formats")}
             </Text>
 

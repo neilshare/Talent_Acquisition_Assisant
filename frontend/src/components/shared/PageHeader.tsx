@@ -16,27 +16,30 @@ export function PageHeader({ title, subtitle, actions }: PageHeaderProps) {
       style={{
         position: "relative",
         overflow: "hidden",
-        background: "rgba(14, 20, 32, 0.88)",
+        background: "var(--agent-page-glass)",
+        borderColor: "var(--agent-border)",
+        boxShadow: "0 16px 36px rgba(15, 23, 42, 0.08)",
       }}
     >
       <Box
         style={{
           position: "absolute",
           inset: 0,
-          background: "rgba(34, 211, 238, 0.04)",
+          background:
+            "linear-gradient(135deg, rgba(34, 211, 238, 0.08), rgba(96, 165, 250, 0.06))",
           pointerEvents: "none",
         }}
       />
       <Group justify="space-between" align="flex-start" style={{ position: "relative" }} wrap="wrap">
         <Stack gap={8} maw={820}>
-          <Text size="md" tt="uppercase" fw={700} c="cyan.4" style={{ letterSpacing: "0.12em" }}>
+          <Text size="md" tt="uppercase" fw={700} c="cyan.7" style={{ letterSpacing: "0.12em" }}>
             Recruitment intelligence
           </Text>
-          <Title order={1} c="gray.0">
+          <Title order={1}>
             {title}
           </Title>
           {subtitle && (
-            <Text c="gray.4" size="md" lh={1.75}>
+            <Text c="dimmed" size="md" lh={1.75}>
               {subtitle}
             </Text>
           )}

@@ -125,10 +125,10 @@ export function JDPage() {
             <Paper withBorder radius="lg" p="md">
               <Group justify="space-between" align="flex-start">
                 <Stack gap={4}>
-                  <Text fw={800} size="xl" c="gray.0">
+                  <Text fw={800} size="xl">
                     {detail.title}
                   </Text>
-                  <Text c="gray.4" size="md">
+                  <Text c="dimmed" size="md">
                     {detail.department} · {detail.location}
                   </Text>
                 </Stack>
@@ -147,7 +147,7 @@ export function JDPage() {
               <Stack gap="md">
                 <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
                   <Paper withBorder radius="lg" p="md">
-                    <Text size="sm" c="gray.5" tt="uppercase" fw={700}>
+                    <Text size="sm" c="dimmed" tt="uppercase" fw={700}>
                       {t("jd.required_skills")}
                     </Text>
                     <Group gap="xs" mt="sm">
@@ -160,7 +160,7 @@ export function JDPage() {
                     </Group>
                   </Paper>
                   <Paper withBorder radius="lg" p="md">
-                    <Text size="sm" c="gray.5" tt="uppercase" fw={700}>
+                    <Text size="sm" c="dimmed" tt="uppercase" fw={700}>
                       {t("jd.preferred_skills")}
                     </Text>
                     <Group gap="xs" mt="sm">
@@ -175,12 +175,12 @@ export function JDPage() {
                 </SimpleGrid>
 
                 {detail.structured_data.min_total_years_experience != null && (
-                  <Text size="md" c="gray.3">
+                  <Text size="md" c="dimmed">
                     {t("jd.min_experience")}: {detail.structured_data.min_total_years_experience} {t("resume.years_short")}
                   </Text>
                 )}
                 {detail.structured_data.education_required.length > 0 && (
-                  <Text size="md" c="gray.3">
+                  <Text size="md" c="dimmed">
                     {t("jd.education")}: {detail.structured_data.education_required.map((e) => e.degree).join(", ")}
                   </Text>
                 )}

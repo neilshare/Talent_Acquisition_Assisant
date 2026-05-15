@@ -1,12 +1,16 @@
 """Alembic 迁移环境配置"""
 
 import os
+import sys
 from logging.config import fileConfig
+from pathlib import Path
 
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 config = context.config
 if config.config_file_name is not None:

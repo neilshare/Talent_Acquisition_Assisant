@@ -10,7 +10,7 @@ export function LoadingOverlay({ message }: LoadingOverlayProps) {
       <Stack align="center" gap="sm">
         <Loader size="md" />
         {message && (
-          <Text c="gray.5" size="md">
+          <Text c="dimmed" size="md">
             {message}
           </Text>
         )}

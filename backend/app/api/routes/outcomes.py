@@ -1,7 +1,5 @@
 """Candidate outcome management API."""
 
-from uuid import UUID
-
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -53,8 +51,8 @@ async def create_candidate_outcome(
 
 @router.get("", response_model=list[CandidateOutcomeResponse])
 async def list_candidate_outcomes(
-    jd_id: UUID | None = Query(default=None),
-    resume_id: UUID | None = Query(default=None),
+    jd_id: str | None = Query(default=None),
+    resume_id: str | None = Query(default=None),
     outcome: str | None = Query(default=None, pattern="^(hired|rejected|shortlisted|interviewed|withdrawn)$"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
@@ -81,7 +79,7 @@ async def list_candidate_outcomes(
 
 @router.patch("/{outcome_id}", response_model=CandidateOutcomeResponse)
 async def update_candidate_outcome(
-    outcome_id: UUID,
+    outcome_id: str,
     req: CandidateOutcomeUpdate,
     session: AsyncSession = Depends(get_session),
     _: bool = Depends(require_auth),
@@ -110,7 +108,7 @@ async def update_candidate_outcome(
 
 @router.delete("/{outcome_id}")
 async def delete_candidate_outcome(
-    outcome_id: UUID,
+    outcome_id: str,
     session: AsyncSession = Depends(get_session),
     _: bool = Depends(require_auth),
 ):
@@ -141,7 +139,7 @@ async def delete_candidate_outcome(
 
 
 async def _load_jd_and_resume(
-    session: AsyncSession, jd_id: UUID, resume_id: UUID
+    session: AsyncSession, jd_id: str, resume_id: str
 ) -> tuple[JobDescription, Resume]:
     jd_result = await session.execute(
         select(JobDescription).where(JobDescription.id == jd_id)

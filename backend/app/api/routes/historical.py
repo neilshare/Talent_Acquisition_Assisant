@@ -1,7 +1,5 @@
 """历史入职管理 API"""
 
-from uuid import UUID
-
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -38,6 +36,14 @@ async def create_historical_hire(
     if not resume:
         raise HTTPException(404, "简历不存在")
 
+    outcome_result = await session.execute(
+        select(CandidateOutcome)
+        .where(CandidateOutcome.jd_id == req.jd_id)
+        .where(CandidateOutcome.resume_id == req.resume_id)
+    )
+    if outcome_result.scalar_one_or_none():
+        raise HTTPException(409, "Outcome already exists for this JD and resume")
+
     # 创建历史入职记录
     hh = HistoricalHire(
         jd_id=req.jd_id,
@@ -57,8 +63,6 @@ async def create_historical_hire(
     ))
 
     # 更新简历状态为已入职
-    resume.status = "hired"
-
     resume.status = "hired"
 
     try:
@@ -113,7 +117,7 @@ async def list_historical_hires(
 
 @router.delete("/{hh_id}")
 async def delete_historical_hire(
-    hh_id: UUID,
+    hh_id: str,
     session: AsyncSession = Depends(get_session),
     _: bool = Depends(require_auth),
 ):

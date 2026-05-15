@@ -34,25 +34,25 @@ export function Header({
             borderRadius: 12,
             display: "grid",
             placeItems: "center",
-            background: "#12304a",
-            border: "1px solid rgba(148, 163, 184, 0.22)",
+            background: "rgba(34, 211, 238, 0.12)",
+            border: "1px solid rgba(34, 211, 238, 0.18)",
           }}
         >
-          <IconSearch size={22} stroke={1.9} color="#22d3ee" />
+          <IconSearch size={22} stroke={1.9} color="#0891b2" />
         </Box>
         <Stack gap={0}>
           <Group gap={6}>
-            <Text fw={800} visibleFrom="sm" size="lg" c="gray.0">
+            <Text fw={800} visibleFrom="sm" size="lg">
               {t("app.title")}
             </Text>
             <Badge size="sm" variant="light" color="cyan">
               AI Recruit
             </Badge>
           </Group>
-          <Text size="sm" c="gray.5" visibleFrom="sm">
+          <Text size="sm" c="dimmed" visibleFrom="sm">
             Talent analysis workspace
           </Text>
-          <Text fw={700} hiddenFrom="sm" size="md" c="gray.0">
+          <Text fw={700} hiddenFrom="sm" size="md">
             Agent_TA
           </Text>
         </Stack>

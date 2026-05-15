@@ -96,7 +96,7 @@ function HireHistoryTab() {
             {row.performance_rating}
           </Badge>
         ) : (
-          <Text size="md" c="gray.5">
+          <Text size="md" c="dimmed">
             -
           </Text>
         ),

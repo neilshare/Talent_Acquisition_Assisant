@@ -7,11 +7,11 @@ interface SkillBadgeProps {
 
 export function SkillBadge({ name, years }: SkillBadgeProps) {
   return (
-    <Badge variant="filled" color="cyan" size="md">
+    <Badge variant="light" color="cyan" size="md">
       <Group gap={6} wrap="nowrap">
         <span>{name}</span>
         {years != null && years > 0 && (
-          <Text component="span" opacity={0.8} size="sm">
+          <Text component="span" c="dimmed" size="sm">
             {years}y
           </Text>
         )}

@@ -35,9 +35,9 @@
        │                      │
        ▼                      ▼
 ┌──────────────┐    ┌────────────────────┐
-│  DeepSeek API │    │  PostgreSQL 16     │
-│  (LLM parse + │    │  + pgvector (HNSW) │
-│   ranking)    │    │  + pg_trgm (GIN)   │
+│  DeepSeek API │    │  SQLite            │
+│  (LLM parse + │    │  + sqlite-vec      │
+│   ranking)    │    │  + FTS5            │
 └──────────────┘    └────────────────────┘
        │                      │
        └──────────────────────┘
@@ -58,7 +58,7 @@
 |-------------|-------------------|
 | **Frontend / 前端** | React 18, TypeScript 5.7, Vite 6, Mantine v7, React Router v7, i18next |
 | **Backend / 后端** | Python 3.12, FastAPI, Uvicorn, SQLAlchemy 2.0 (async), Pydantic v2 |
-| **Database / 数据库** | PostgreSQL 16, pgvector (HNSW), pg_trgm (GIN) |
+| **Database / 数据库** | SQLite, sqlite-vec, FTS5 |
 | **AI/ML** | DeepSeek (LLM parsing + ranking), BAAI/bge-m3 (sentence-transformers, 1024-dim) |
 | **Document / 文档解析** | PyMuPDF (PDF), python-docx (DOCX) |
 | **Infra / 基础设施** | Docker Compose, Alembic (migrations), Fernet (PII encryption) |
@@ -70,7 +70,7 @@
 ```
 Agent_TA/
 ├── .gitignore                        # Excludes node_modules, dist, __pycache__, .env
-├── docker-compose.yml                # Orchestrates db + api services
+├── docker-compose.yml                # Runs API with mounted SQLite data directory
 ├── README.md                         # This file / 本文件
 ├── data/
 │   └── sample_jds/                   # Sample JD text files / 示例 JD 文本
@@ -84,8 +84,6 @@ Agent_TA/
 │   │   ├── env.py                    # Reads DATABASE_URL env var / 读取环境变量
 │   │   └── versions/
 │   │       └── 0001_initial_schema.py # Full schema + constraints + indexes
-│   ├── db/
-│   │   └── init.sql                  # CREATE EXTENSION vector, pg_trgm
 │   └── app/
 │       ├── main.py                   # FastAPI app, CORS, lifespan, health/ready
 │       ├── config.py                 # Pydantic Settings (19 configurable params)
@@ -171,7 +169,8 @@ cp backend/.env.example backend/.env
 ### 2. Start Backend / 启动后端
 
 ```bash
-# Start PostgreSQL + API server / 启动 PostgreSQL + API 服务
+# Start API server with SQLite data mounted at backend/data
+# 启动 API 服务，SQLite 数据挂载在 backend/data
 docker compose up -d
 
 # Initialize database schema (tables + indexes + constraints)
@@ -315,8 +314,13 @@ Open / 打开 **http://localhost:3000**
 | `DEEPSEEK_API_KEY` | **Yes** | — | DeepSeek API key / 密钥 |
 | `DEEPSEEK_BASE_URL` | No | `https://api.deepseek.com` | API endpoint / 端点 |
 | `DEEPSEEK_MODEL` | No | `deepseek-chat` | Model name / 模型名称 |
-| `DATABASE_URL` | No | `postgresql+asyncpg://...` | DB connection string / 数据库连接 |
-| `AUTH_API_KEY` | No | (empty/skip) | API auth key; leave empty in dev / 留空跳过认证 |
+| `DATABASE_URL` | No | `sqlite+aiosqlite:///data/agent_ta.db` | SQLite DB connection string / SQLite 数据库连接 |
+| `ENVIRONMENT` | No | `development` | Runtime mode; production validates secrets / 运行环境 |
+| `ALLOW_UNAUTHENTICATED_DEV` | No | `true` | Explicit local auth bypass / 显式开发认证绕过 |
+| `AUTH_API_KEY` | Production | (empty) | API auth key; required in production / 生产必填 |
+| `RESUME_EXTRACT_TIMEOUT_SECONDS` | No | `30` | Resume LLM parsing timeout / 简历解析超时 |
+| `JD_EXTRACT_TIMEOUT_SECONDS` | No | `6` | JD LLM parsing timeout / JD 解析超时 |
+| `MATCH_RANK_TIMEOUT_SECONDS` | No | `90` | Match ranking timeout / 匹配排序超时 |
 | `CORS_ORIGINS` | No | `http://localhost:3000` | Comma-separated origins / 逗号分隔的来源 |
 | `EMBEDDING_MODEL_NAME` | No | `BAAI/bge-m3` | Sentence-transformers model / 模型名称 |
 | `EMBEDDING_DIM` | No | `1024` | Vector dimension (asserted at load) / 向量维度（加载时校验） |
@@ -332,7 +336,6 @@ Open / 打开 **http://localhost:3000**
 |---------|------|----------------|
 | Frontend dev server / 前端 | 3000 | `frontend/vite.config.ts` |
 | Backend API / 后端 | 8000 | `docker-compose.yml` |
-| PostgreSQL | 5432 | `docker-compose.yml` |
 
 ---
 
@@ -342,14 +345,14 @@ Open / 打开 **http://localhost:3000**
 |-------|---------|-------------|
 | `resumes` | Uploaded resumes + structured data | `source_hash` (UNIQUE), `status` CHECK, index |
 | `resume_pii` | Encrypted PII (1:1 FK) | `resume_id` FK CASCADE, UNIQUE |
-| `resume_chunks` | Chunked text + 1024-dim embeddings | `resume_id` FK CASCADE, HNSW (cosine), GIN (fulltext) |
+| `resume_chunks` | Chunked text + 1024-dim embeddings | `resume_id` FK CASCADE, sqlite-vec BLOB embeddings, FTS5 runtime table |
 | `jds` | Job descriptions + structured data | `status` CHECK, index |
-| `jd_chunks` | Chunked JD text + 1024-dim embeddings | `jd_id` FK CASCADE, HNSW (cosine), GIN (fulltext) |
+| `jd_chunks` | Chunked JD text + 1024-dim embeddings | `jd_id` FK CASCADE, sqlite-vec BLOB embeddings, FTS5 runtime table |
 | `historical_hires` | Successful placements (benchmarks) | `jd_id` FK CASCADE, `resume_id` FK CASCADE, UNIQUE(jd_id, resume_id) |
 | `candidate_outcomes` | Per (JD,Resume) decisions | `jd_id`+`resume_id` UNIQUE, outcome CHECK (hired/rejected/shortlisted/interviewed/withdrawn), indexes on jd_id, resume_id, outcome |
 | `match_results` | Cached match outputs | `jd_id` FK CASCADE, index |
 
-Extensions / 扩展: `vector` (pgvector), `pg_trgm` (trigram search)
+SQLite runtime search uses `sqlite-vec` for vector distance and FTS5 virtual tables/triggers for lexical search.
 
 ---
 
@@ -360,22 +363,23 @@ Extensions / 扩展: `vector` (pgvector), `pg_trgm` (trigram search)
 ```bash
 cd backend
 pip install -r requirements.txt
+alembic upgrade head
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Requires PostgreSQL 16 with `pgvector` and `pg_trgm` extensions.
+Uses SQLite + sqlite-vec. The default database path is `backend/data/agent_ta.db` when run from `backend/`.
 
 ### Database Migrations / 数据库迁移
 
 ```bash
 # Generate migration after model changes / 模型变更后生成迁移
-docker compose exec api alembic revision --autogenerate -m "description"
+cd backend && alembic revision --autogenerate -m "description"
 
 # Apply migrations / 应用迁移
-docker compose exec api alembic upgrade head
+cd backend && alembic upgrade head
 ```
 
-> **Note**: Alembic reads `DATABASE_URL` from the environment, not `alembic.ini`. Docker Compose injects this automatically.
+> **Note**: Alembic reads `DATABASE_URL` from the environment first, then falls back to `backend/.env` settings.
 
 ### Frontend / 前端
 

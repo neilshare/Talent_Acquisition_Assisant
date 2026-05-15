@@ -69,7 +69,7 @@ export function Dashboard() {
       <Card withBorder shadow="sm" radius="md" padding="lg">
         <Group mb="md">
           <IconClock size={18} stroke={1.5} />
-          <Text fw={700} size="md" c="gray.0">
+          <Text fw={700} size="md">
             {t("dashboard.recent_activity")}
           </Text>
         </Group>
@@ -81,7 +81,7 @@ export function Dashboard() {
               bullet={ACTIVITY_ICONS[activity.type] || <IconClock size={16} />}
               title={activity.description}
             >
-                <Text size="sm" c="gray.5">
+                <Text size="sm" c="dimmed">
                   {formatTimeAgo(activity.timestamp)}
                 </Text>
               </Timeline.Item>

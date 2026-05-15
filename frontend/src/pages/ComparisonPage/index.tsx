@@ -126,7 +126,7 @@ export function ComparisonPage() {
                     {detailA.skills.map((s) => (
                       <SkillBadge key={s.name} name={s.name} years={s.years} />
                     ))}
-                    {detailA.skills.length === 0 && <Text size="md" c="gray.5">-</Text>}
+                    {detailA.skills.length === 0 && <Text size="md" c="dimmed">-</Text>}
                   </Group>
                 </Table.Td>
                 <Table.Td>
@@ -134,7 +134,7 @@ export function ComparisonPage() {
                     {detailB.skills.map((s) => (
                       <SkillBadge key={s.name} name={s.name} years={s.years} />
                     ))}
-                    {detailB.skills.length === 0 && <Text size="md" c="gray.5">-</Text>}
+                    {detailB.skills.length === 0 && <Text size="md" c="dimmed">-</Text>}
                   </Group>
                 </Table.Td>
               </Table.Tr>

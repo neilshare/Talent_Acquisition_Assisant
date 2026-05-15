@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent_TA 全面代码评审报告</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-muted: #8b949e;
+    --red: #f85149;
+    --orange: #d2991d;
+    --green: #3fb950;
+    --blue: #58a6ff;
+    --cyan: #39d2c0;
+    --purple: #bc8cff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.6;
+    max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem;
+  }
+  h1 { font-size: 2rem; border-bottom: 2px solid var(--border); padding-bottom: 0.5rem; margin-bottom: 0.5rem; }
+  h2 { font-size: 1.4rem; margin-top: 2.5rem; margin-bottom: 1rem; color: var(--cyan); border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; }
+  h3 { font-size: 1.1rem; margin-top: 1.5rem; margin-bottom: 0.5rem; color: var(--blue); }
+  p, li { margin-bottom: 0.5rem; }
+  ul, ol { padding-left: 1.5rem; }
+  code {
+    background: var(--surface); padding: 0.15em 0.4em; border-radius: 4px;
+    font-family: "SF Mono", "Fira Code", monospace; font-size: 0.9em; color: var(--orange);
+  }
+  pre {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 1rem; overflow-x: auto; font-size: 0.85em; margin: 0.75rem 0;
+  }
+  pre code { background: none; padding: 0; color: var(--text); }
+  .meta { color: var(--text-muted); font-size: 0.9em; margin-bottom: 1.5rem; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.8em; font-weight: 600; margin-right: 0.3rem; }
+  .badge-high { background: #f8514933; color: var(--red); }
+  .badge-medium { background: #d2991d33; color: var(--orange); }
+  .badge-low { background: #3fb95033; color: var(--green); }
+  .badge-info { background: #58a6ff33; color: var(--blue); }
+  .summary-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 1rem; margin: 1.5rem 0;
+  }
+  .summary-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 1rem; text-align: center;
+  }
+  .summary-card .num { font-size: 2rem; font-weight: 700; }
+  .summary-card .label { color: var(--text-muted); font-size: 0.85rem; margin-top: 0.25rem; }
+  .finding {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 1rem 1.25rem; margin: 1rem 0;
+  }
+  .finding-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem; }
+  .finding-title { font-weight: 700; font-size: 1.05rem; }
+  .finding-file { color: var(--text-muted); font-size: 0.85em; }
+  .finding-detail { margin: 0.5rem 0; }
+  .finding-detail dt { font-weight: 600; color: var(--text-muted); font-size: 0.85em; margin-top: 0.5rem; }
+  .finding-detail dd { margin-left: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid var(--border); padding: 0.5rem 0.75rem; text-align: left; font-size: 0.9em; }
+  th { background: var(--surface); font-weight: 600; color: var(--cyan); }
+  tr:nth-child(even) { background: #ffffff05; }
+  .toc a { color: var(--blue); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  .toc li { margin-bottom: 0.3rem; }
+  .verdict { padding: 1rem 1.25rem; border-radius: 8px; margin: 1rem 0; border-left: 4px solid; }
+  .verdict-good { background: #3fb95011; border-color: var(--green); }
+  .verdict-warn { background: #d2991d11; border-color: var(--orange); }
+  .red { color: var(--red); } .orange { color: var(--orange); } .green { color: var(--green); }
+  .priority { font-weight: 700; }
+  .P0 { color: var(--red); } .P1 { color: var(--orange); } .P2 { color: var(--blue); } .P3 { color: var(--text-muted); }
+  hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+</style>
+</head>
+<body>
+
+<h1>🔍 Agent_TA 全面代码评审报告</h1>
+
+<div class="meta">
+  <strong>评审日期：</strong>2026-05-14<br>
+  <strong>评审范围：</strong>backend/app、frontend/src、Alembic 迁移、数据库配置、API 契约、AI/RAG Pipeline<br>
+  <strong>评审分支：</strong>master (2 commits ahead of origin/master)<br>
+  <strong>评审方法：</strong>静态代码分析 + 构建验证 + 安全审计 + 架构评审
+</div>
+
+<div class="summary-grid">
+  <div class="summary-card">
+    <div class="num red">0</div>
+    <div class="label">严重 (Critical)</div>
+  </div>
+  <div class="summary-card">
+    <div class="num orange">7</div>
+    <div class="label">高 (High)</div>
+  </div>
+  <div class="summary-card">
+    <div class="num" style="color:var(--blue)">9</div>
+    <div class="label">中 (Medium)</div>
+  </div>
+  <div class="summary-card">
+    <div class="num green">5</div>
+    <div class="label">低 (Low)</div>
+  </div>
+  <div class="summary-card">
+    <div class="num" style="color:var(--purple)">6</div>
+    <div class="label">建议 (Info)</div>
+  </div>
+</div>
+
+<nav class="toc">
+<h3>目录</h3>
+<ol>
+  <li><a href="#executive">执行摘要</a></li>
+  <li><a href="#architecture">架构评审</a></li>
+  <li><a href="#code-quality">代码质量</a></li>
+  <li><a href="#security">安全评审</a></li>
+  <li><a href="#reliability">可靠性评审</a></li>
+  <li><a href="#consistency">一致性评审</a></li>
+  <li><a href="#remediation">修复建议（按优先级）</a></li>
+  <li><a href="#appendix">附录</a></li>
+</ol>
+</nav>
+
+<hr>
+
+<!-- ============== EXECUTIVE SUMMARY ============== -->
+<h2 id="executive">1. 执行摘要</h2>
+
+<div class="verdict verdict-warn">
+  <strong>总体评估：功能基本完备，工程化程度需加强。</strong>
+  项目的 AI Pipeline（解析 → 嵌入 → 检索 → LLM 排序 → 资格关卡）设计合理，产品目标明确。
+  但测试覆盖为零、CI/CD 缺失、存在少量安全隐患和代码质量问题，尚未达到生产部署标准。
+</div>
+
+<h3>项目概况</h3>
+<table>
+  <tr><th style="width:180px">属性</th><th>值</th></tr>
+  <tr><td>项目名称</td><td>Agent_TA — AI 驱动 HR 人才招聘智能助手</td></tr>
+  <tr><td>后端框架</td><td>Python 3.12 / FastAPI 0.115.6 / SQLAlchemy 2.0.36 (async)</td></tr>
+  <tr><td>前端框架</td><td>React 18 / TypeScript 5.7 / Vite 6 / Mantine v7</td></tr>
+  <tr><td>数据库</td><td>开发: SQLite + sqlite-vec / 生产目标: PostgreSQL 16 + pgvector</td></tr>
+  <tr><td>AI/ML</td><td>DeepSeek LLM (deepseek-v4-pro) / BAAI/bge-m3 (1024-dim embeddings)</td></tr>
+  <tr><td>代码规模</td><td>后端 ~2500 行 Python / 前端 ~4000 行 TypeScript</td></tr>
+  <tr><td>测试覆盖</td><td><span class="red">0 个测试文件（前后端均无）</span></td></tr>
+  <tr><td>CI/CD</td><td><span class="red">未配置</span></td></tr>
+  <tr><td>前端构建</td><td><span class="orange">通过（JS 主包 554 KB，超出 500 KB 阈值）</span></td></tr>
+  <tr><td>后端语法检查</td><td><span class="green">通过</span></td></tr>
+</table>
+
+<h3>核心优势</h3>
+<ul>
+  <li><strong>RAG Pipeline 设计完善</strong>：双路检索（向量 + BM25）+ Rank Fusion + LLM 排序 + 确定性关卡，架构清晰</li>
+  <li><strong>PII 保护到位</strong>：简历上传时自动检测并加密姓名/邮箱/电话，PII 与主表分离存储</li>
+  <li><strong>前后端分离规范</strong>：RESTful API 设计合理，路由命名空间清晰，认证依赖注入使用正确</li>
+  <li><strong>组件复用良好</strong>：前端共享组件（DataTable、PageHeader、ScoreBadge 等）设计合理</li>
+  <li><strong>国际化完整</strong>：zh/en 双语支持，i18next 集成正确</li>
+</ul>
+
+<h3>关键风险</h3>
+<ul>
+  <li><span class="red"><strong>零测试覆盖</strong></span> — 无单元测试、集成测试、端到端测试，任何改动都可能引入回归</li>
+  <li><span class="orange"><strong>认证机制薄弱</strong></span> — 开发环境完全绕过认证，生产 Token 存储在 localStorage 存在 XSS 风险</li>
+  <li><span class="orange"><strong>数据库兼容性风险</strong></span> — Pydantic Schema 使用 <code>UUID</code> 类型，DB 模型使用 <code>String(36)</code>，存在隐式转换依赖</li>
+  <li><span class="orange"><strong>健康检查真实性不足</strong></span> — <code>/api/health/ready</code> 始终返回 <code>ready: true</code></li>
+</ul>
+
+<hr>
+
+<!-- ============== ARCHITECTURE REVIEW ============== -->
+<h2 id="architecture">2. 架构评审</h2>
+
+<h3>2.1 总体架构</h3>
+<p>
+  项目采用标准的前后端分离架构。后端为 FastAPI REST API，前端为 React SPA，通过 HTTP/JSON 通信。
+  整体分层清晰：
+</p>
+
+<pre><code>Frontend (React + TypeScript)
+  ├── pages/         页面组件（Dashboard, JDPage, ResumePage, MatchPage, History, Comparison, Settings）
+  ├── components/    共享组件（layout/ + shared/）
+  ├── api/           API 客户端层（client.ts + 各模块封装）
+  ├── hooks/         自定义 Hooks（useQuery, useMutation, useLanguage）
+  ├── i18n/          国际化（zh.json, en.json）
+  └── theme/         主题系统（Mantine theme overrides）
+
+Backend (FastAPI + Python)
+  ├── api/routes/    REST 端点（resumes, jds, matches, historical, outcomes, stats）
+  ├── models/        ORM 模型 (db.py) + Pydantic Schema (schemas.py)
+  ├── services/      业务服务（parser, pii, embedding, deepseek_client, search, qualification）
+  ├── prompts/       LLM 提示模板（resume_extract, jd_extract, match_rank）
+  ├── middleware/     认证中间件
+  ├── config.py      配置管理
+  └── database.py    会话管理</code></pre>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">A1. 路由设计 — <span class="green">良好</span></span>
+    <span class="badge badge-info">架构</span>
+  </div>
+  <p>RESTful API 设计规范，资源命名清晰（<code>/api/resumes</code>、<code>/api/jds</code>、<code>/api/match</code>）。
+  认证通过 FastAPI 依赖注入 <code>Depends(require_auth)</code> 应用在写操作上，读操作正确保持公开。</p>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">A2. 数据库模型设计 — <span class="green">良好</span></span>
+    <span class="badge badge-info">架构</span>
+  </div>
+  <p>UUID 字符串主键策略一致。CheckConstraint 约束状态字段合法值。级联删除（cascade="all, delete-orphan"）配置正确。
+  UniqueConstraint 防止重复关联。JSON 列用于结构化数据，灵活性好。</p>
+  <p>建议：考虑为 <code>source_hash</code> 以外的常用查询字段（如 <code>skills</code> 内的 name）添加 GIN 或 FTS5 索引以提升搜索性能。</p>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">A3. AI Pipeline 设计 — <span class="green">优秀</span></span>
+    <span class="badge badge-info">架构</span>
+  </div>
+  <p>五阶段 AI Pipeline 设计合理：</p>
+  <ol>
+    <li><strong>解析</strong>：使用 PyMuPDF/python-docx 提取文本，DeepSeek LLM 结构化提取</li>
+    <li><strong>嵌入</strong>：BGE-M3 生成 1024 维向量，单例懒加载模式</li>
+    <li><strong>检索</strong>：向量余弦相似度 + BM25 全文搜索 → Reciprocal Rank Fusion</li>
+    <li><strong>LLM 排序</strong>：结合 JD 需求 + 正负历史标杆 + 候选人数据进行排序决策</li>
+    <li><strong>资格关卡</strong>：必备技能/经验/语言/证书的确定性检查，缺失必备条件时分数上限 69</li>
+  </ol>
+  <p>LLM 调用失败时有回退策略（纯检索分数排序），具备基本容错能力。</p>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">A4. 配置管理 — <span class="green">良好</span></span>
+    <span class="badge badge-info">架构</span>
+  </div>
+  <p>使用 Pydantic Settings 从 <code>.env</code> 文件加载配置，13 个可配置参数，均有合理默认值。
+  <code>.env.example</code> 提供了完整的配置文档。配置延迟读取设计（DeepSeekClient 每次请求时读取 settings）合理。</p>
+</div>
+
+<hr>
+
+<!-- ============== CODE QUALITY ============== -->
+<h2 id="code-quality">3. 代码质量</h2>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">C1. Schema UUID 类型与 DB String(36) 不匹配</span>
+    <span class="badge badge-high">高</span>
+  </div>
+  <div class="finding-file">backend/app/models/schemas.py + backend/app/models/db.py</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd>Pydantic Schema（如 <code>ResumeBrief</code>、<code>JDResponse</code>、<code>MatchRequest</code>）中字段类型为 <code>UUID</code>，
+        但 ORM 模型（<code>Resume</code>、<code>JobDescription</code> 等）中主键列类型为 <code>String(36)</code>。
+        Pydantic 在验证时会尝试将字符串强转为 UUID，但如果格式不匹配会抛出 422 验证错误，
+        且 <code>from_attributes</code> 模式下从 ORM 对象构建时依赖 Pydantic 的隐式类型转换。</dd>
+      <dt>影响</dt>
+      <dd>字符串 ID 被 Pydantic 转换为 UUID 对象，再在 JSON 序列化时转回字符串。增加了不必要的转换开销。
+        路由参数 <code>resume_id: str</code> 与 schema 的 <code>UUID</code> 类型不一致。</dd>
+      <dt>建议</dt>
+      <dd>统一类型：要么 Schema 全部改为 <code>str</code>，要么 ORM 使用 <code>UUID</code> 类型（需 SQLAlchemy 2.0 TypeDecorator）。
+      从当前 PostgreSQL→SQLite 迁移的角度，建议 Schema 统一使用 <code>str</code>。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">C2. <code>datetime.utcnow</code> 已弃用</span>
+    <span class="badge badge-medium">中</span>
+  </div>
+  <div class="finding-file">backend/app/models/db.py (多处)</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd>ORM 模型中大量使用 <code>default=datetime.utcnow</code>。
+        Python 3.12 中 <code>datetime.utcnow()</code> 已标记为弃用，推荐使用 <code>datetime.now(datetime.UTC)</code>。</dd>
+      <dt>具体位置</dt>
+      <dd><code>Resume.created_at</code> (L36)、<code>Resume.updated_at</code> (L37)、<code>JobDescription.created_at</code> (L85)、
+        <code>HistoricalHire.created_at</code> (L117)、<code>CandidateOutcome.created_at</code> (L141)、<code>MatchResult.created_at</code> (L156)</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">C3. JD 更新路由：旧 chunks 查询结果未使用</span>
+    <span class="badge badge-medium">中</span>
+  </div>
+  <div class="finding-file">backend/app/api/routes/jds.py:196-198</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd><code>update_jd</code> 中在删除旧 chunks 之前执行了 <code>select(JDChunk).where(JDChunk.jd_id == jd_id)</code>
+        但结果未被赋值或使用。看起来是无效代码残留。</dd>
+      <dt>代码</dt>
+      <dd><pre><code>await session.execute(
+    select(JDChunk).where(JDChunk.jd_id == jd_id)
+)
+# 删除旧 chunks
+from sqlalchemy import delete as sa_delete
+await session.execute(
+    sa_delete(JDChunk).where(JDChunk.jd_id == jd_id)
+)</code></pre></dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">C4. <code>_build_chunks</code> 有未使用参数</span>
+    <span class="badge badge-low">低</span>
+  </div>
+  <div class="finding-file">backend/app/api/routes/resumes.py:261</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd>函数签名 <code>_build_chunks(resume_id: str | None, data: ParsedResume, raw_text: str)</code>，
+        但 <code>resume_id</code> 参数在函数体内未被使用。调用时传入 <code>None</code>。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">C5. <code>_build_in_params</code> 空列表处理有 SQL 风险</span>
+    <span class="badge badge-high">高</span>
+  </div>
+  <div class="finding-file">backend/app/services/search.py:29-35</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd>当 <code>items</code> 为空列表时，<code>_build_in_params</code> 返回 <code>("('__empty__')", {})</code>，
+        这会在 SQL 中产生 <code>WHERE col IN ('__empty__')</code>，语义上是"匹配字符串 '__empty__'"
+        而非"匹配空集"。虽然在当前调用链中不太可能出现空列表，但作为防御性编程存在问题。</dd>
+      <dt>建议</dt>
+      <dd>在调用方检查空列表，避免执行无效查询；或在函数内返回适当的安全默认值。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">C6. 数据库连接监听器访问私有属性</span>
+    <span class="badge badge-medium">中</span>
+  </div>
+  <div class="finding-file">backend/app/database.py:28-31</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd><code>_on_connect</code> 回调中通过 <code>dbapi_connection._connection._connection</code>
+        访问原生 sqlite3 连接。这是一个三层私有属性穿透，依赖于 aiosqlite 的内部实现细节，
+        在 aiosqlite 版本升级时可能失效。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">C7. 前端 JS 主包过大 (554 KB)</span>
+    <span class="badge badge-medium">中</span>
+  </div>
+  <div class="finding-file">frontend/ (Vite build output)</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd>Vite 构建警告：主 JS chunk 为 554 KB（gzip 后 171 KB），超过 500 KB 警告阈值。
+        主要来自 Mantine UI 库的全量引入。</dd>
+      <dt>建议</dt>
+      <dd>考虑使用 <code>React.lazy()</code> 对路由页面进行代码分割，或配置 Vite 的 <code>manualChunks</code> 将 Mantine 拆分为独立 vendor chunk。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">C8. 前端 <code>||</code> 回退模式移除不彻底</span>
+    <span class="badge badge-low">低</span>
+  </div>
+  <div class="finding-file">frontend/src/pages/*/index.tsx</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd>当前 diff 中移除了 <code>t("jd.subtitle") || "Manage open roles..."</code> 的硬编码回退值，
+        这是正确的方向。但需要确保所有其他页面不存在类似的硬编码回退（如 HistoryPage、ComparisonPage 等）。</dd>
+    </dl>
+  </div>
+</div>
+
+<hr>
+
+<!-- ============== SECURITY REVIEW ============== -->
+<h2 id="security">4. 安全评审</h2>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">S1. 认证绕过：空 API Key 时完全跳过认证</span>
+    <span class="badge badge-high">高</span>
+  </div>
+  <div class="finding-file">backend/app/middleware/auth.py:24</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd><code>if not settings.auth_api_key: return True</code> — 当 <code>AUTH_API_KEY</code> 未设置时，
+        所有需要认证的端点（上传、删除、匹配等）完全绕过认证检查。
+        当前 .env 文件中 <code>AUTH_API_KEY</code> 为空，意味着部署环境若未显式配置，所有写操作均无保护。</dd>
+      <dt>风险场景</dt>
+      <dd>部署到生产环境时如果忘记设置 <code>AUTH_API_KEY</code>，任何人可以删除简历、修改 JD、创建匹配结果。</dd>
+      <dt>建议</dt>
+      <dd>生产环境强制要求设置 AUTH_API_KEY，或在启动时检测环境变量并拒绝在无认证情况下启动非开发环境。
+      可引入 <code>ENVIRONMENT=production</code> 配置，生产环境下若 AUTH_API_KEY 为空则启动失败。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">S2. PII 加密密钥硬编码</span>
+    <span class="badge badge-high">高</span>
+  </div>
+  <div class="finding-file">backend/app/config.py:30</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd><code>pii_encryption_key: str = "dev-only-change-in-production-32bytes!"</code> —
+        即使注释说明"生产环境应从 KMS 获取"，但默认值本身是可用的。如果部署时未覆盖此值，
+        PII 数据将使用可预测的密钥加密，攻击者获取数据库后可解密所有 PII。</dd>
+      <dt>建议</dt>
+      <dd>启动时检测是否为默认值，若是则拒绝启动。或使用 <code>SecretStr</code> 类型并在无显式设置时抛出错误。
+      考虑使用环境变量中的 Fernet key 或集成 KMS。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">S3. 前端 Token 存储在 localStorage</span>
+    <span class="badge badge-high">高</span>
+  </div>
+  <div class="finding-file">frontend/src/api/client.ts:13</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd><code>localStorage.getItem("agent-ta-auth-key")</code> — API Key 存储在 localStorage 中，
+        任何 XSS 漏洞都可能导致 token 被窃取。代码注释已标注"仅用于开发"。
+        但缺乏编译时或运行时机制阻止此代码进入生产构建。</dd>
+      <dt>建议</dt>
+      <dd>短期：添加 build-time 环境变量 (<code>import.meta.env.PROD</code>) 检查。
+      长期：迁移到 HttpOnly Cookie + CSRF Token 或 OAuth2/PKCE 流程。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">S4. 文件上传无大小限制</span>
+    <span class="badge badge-medium">中</span>
+  </div>
+  <div class="finding-file">backend/app/api/routes/resumes.py:34-38, backend/app/api/routes/jds.py:23-27</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd>简历上传 (<code>/api/resumes/upload</code>) 和 JD 文件解析 (<code>/api/jds/parse-file</code>)
+        均未限制上传文件大小。大文件可能导致内存耗尽或 API 超时。</dd>
+      <dt>建议</dt>
+      <dd>使用 FastAPI 的 <code>Request</code> 中间件或在路由层面添加文件大小校验。
+      例如简历上传限制 10MB，JD 文件限制 5MB。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">S5. 未使用的安全依赖</span>
+    <span class="badge badge-medium">中</span>
+  </div>
+  <div class="finding-file">backend/requirements.txt</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd><code>python-jose[cryptography]==3.3.0</code> 和 <code>passlib[bcrypt]==1.7.4</code>
+        已安装但未被任何代码导入。这些是认证/密码相关库，未被使用意味着：
+        (1) 增加了不必要的依赖攻击面；(2) 可能是计划中的功能但未实现。</dd>
+      <dt>建议</dt>
+      <dd>移除未使用的依赖，或在 CLAUDE.md / README 中说明其计划用途。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">S6. CORS 配置：<code>allow_methods=["*"]</code> + <code>allow_headers=["*"]</code></span>
+    <span class="badge badge-low">低</span>
+  </div>
+  <div class="finding-file">backend/app/main.py:37-42</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd>CORS 中间件配置了 <code>allow_methods=["*"]</code> 和 <code>allow_headers=["*"]</code>。
+        虽然 <code>allow_credentials=False</code> 降低了一些风险，但过于宽松的配置不是最佳实践。
+        <code>allow_origins</code> 当前硬编码为 <code>http://localhost:3000</code>，这是正确的。</dd>
+      <dt>建议</dt>
+      <dd>将 allow_methods 限制为实际使用的方法 (<code>["GET", "POST", "PATCH", "DELETE", "OPTIONS"]</code>)，
+        将 allow_headers 限制为实际需要的头部。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">S7. 认证日志泄露 API Key 前缀</span>
+    <span class="badge badge-low">低</span>
+  </div>
+  <div class="finding-file">backend/app/middleware/auth.py:31</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd><code>logger.warning(f"Invalid API key attempt: {credentials.credentials[:8]}...")</code> —
+        虽然只记录前 8 个字符，但在高安全环境中仍可能泄露部分密钥信息。
+        当前认证使用单一静态 key，暴露前缀可能有助于暴力破解。</dd>
+    </dl>
+  </div>
+</div>
+
+<hr>
+
+<!-- ============== RELIABILITY REVIEW ============== -->
+<h2 id="reliability">5. 可靠性评审</h2>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">R1. 零测试覆盖</span>
+    <span class="badge badge-high">高</span>
+  </div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd>整个项目（前端 + 后端）没有任何测试文件。无 <code>pytest</code> 配置，
+        无 <code>vitest</code>/<code>jest</code> 配置，无 <code>__tests__</code> 目录。
+        这意味着所有代码变更都只能靠手动测试验证，回归风险极高。</dd>
+      <dt>建议</dt>
+      <dd>优先添加：(1) qualification gate 单元测试（纯逻辑，最易测试）；
+        (2) LLM JSON 解析/修复测试；(3) chunk builder 测试；
+        (4) API 集成测试（使用 httpx TestClient + SQLite 内存数据库）</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">R2. 健康检查始终就绪</span>
+    <span class="badge badge-high">高</span>
+  </div>
+  <div class="finding-file">backend/app/main.py:66</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd><code>ready = embedding_loaded or True</code> — 由于 <code>or True</code> 的存在，
+        无论 BGE 模型是否加载完成，readiness 检查始终返回 <code>ready: true</code>。
+        这意味着 Kubernetes 或负载均衡器的就绪探针无法实际判断服务是否可用。
+        在生产环境中，这会导致流量被路由到尚未完成模型加载的实例上，造成请求失败。</dd>
+      <dt>建议</dt>
+      <dd>移除 <code>or True</code>，改为真正检查 embedding 模型加载状态。
+        如需在模型懒加载场景下工作，可增加一个轻量级的模型预热端点。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">R3. CI/CD 完全缺失</span>
+    <span class="badge badge-medium">中</span>
+  </div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd>无 GitHub Actions、GitLab CI 或其他 CI/CD 流水线。无自动化构建、测试、linting 或部署流程。</dd>
+      <dt>建议</dt>
+      <dd>创建 <code>.github/workflows/ci.yml</code>，包含：Python 语法检查、前端 TypeScript 类型检查、
+        前端构建、Alembic 迁移语法检查、后端依赖安全扫描。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">R4. 数据库迁移兼容性风险</span>
+    <span class="badge badge-medium">中</span>
+  </div>
+  <div class="finding-file">backend/alembic/versions/0001_initial_schema.py</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd>Alembic 迁移 0001 是为 PostgreSQL 编写的（使用 <code>pgvector</code> 扩展、HNSW 索引、
+        GIN trigram 索引），但 <code>database.py</code> 中由 <code>init_db()</code> 直接创建 SQLite 表。
+        这导致两种数据库创建路径不一致：Alembic 路径（生产 PostgreSQL）和 <code>init_db()</code> 路径（开发 SQLite）。</dd>
+      <dt>建议</dt>
+      <dd>为 SQLite 环境创建专门的 Alembic 迁移，或使用 <code>init_db()</code> 的 render_as_batch 模式。
+        至少在当前迁移中添加数据库类型检测和相应的分支逻辑。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">R5. FTS5 表初始化时机有竞态风险</span>
+    <span class="badge badge-medium">中</span>
+  </div>
+  <div class="finding-file">backend/app/services/search.py:38-109</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd><code>_ensure_fts5_tables</code> 在每次搜索时被调用，执行 <code>CREATE VIRTUAL TABLE IF NOT EXISTS</code>。
+        在高并发场景下，多个请求可能同时尝试创建 FTS5 表和触发器。SQLite 在并发写入方面表现不佳，
+        且触发器的 <code>CREATE TRIGGER IF NOT EXISTS</code> 在 SQLite 中并非完全原子操作。</dd>
+      <dt>建议</dt>
+      <dd>在应用启动时（<code>lifespan</code>）一次性初始化 FTS5 表，而非每次搜索时创建。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">R6. LLM 回退排序分数校准不准确</span>
+    <span class="badge badge-low">低</span>
+  </div>
+  <div class="finding-file">backend/app/api/routes/matches.py:242-263</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd>当 DeepSeek LLM 调用失败时，<code>_build_fallback_ranking</code> 直接将检索分数（0-1 的余弦相似度）
+        乘以 100 作为排序分数。但检索分数和匹配分数含义不同：检索分数反映文本相似度，
+        不反映资格匹配度。这可能导致低质量候选人在回退时意外获得高分。</dd>
+      <dt>建议</dt>
+      <dd>在回退排序中也应用确定性资格关卡 (<code>apply_gate_to_score</code>) 和
+        <code>decision_from_score</code>，保持与 LLM 排序路径的一致性。</dd>
+    </dl>
+  </div>
+</div>
+
+<hr>
+
+<!-- ============== CONSISTENCY REVIEW ============== -->
+<h2 id="consistency">6. 一致性评审</h2>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">N1. 前端 Schema 接口与后端 Pydantic Schema 对齐</span>
+    <span class="badge badge-medium">中</span>
+  </div>
+  <div class="finding-file">frontend/src/api/types.ts ↔ backend/app/models/schemas.py</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd>前端 TypeScript 接口与后端 Pydantic Schema 基本对齐，但存在少量不一致：
+        后端 <code>CandidateMatchInfo</code> 的字段类型使用 <code>list[dict]</code> 而非
+        具名子模型，前端也对应使用 <code>any</code> 或宽松类型。
+        这使得 API 契约隐式化，难以自动验证。</dd>
+      <dt>建议</dt>
+      <dd>考虑使用 OpenAPI 生成工具（如 <code>openapi-typescript</code>）从 FastAPI 自动生成
+        TypeScript 类型定义，消除手动同步的维护负担。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">N2. ResumeBrief 的 <code>from_attributes</code> 与实际构造方式不一致</span>
+    <span class="badge badge-low">低</span>
+  </div>
+  <div class="finding-file">backend/app/models/schemas.py:69 + backend/app/api/routes/resumes.py:143-153</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd><code>ResumeBrief</code> 定义了 <code>model_config = {"from_attributes": True}</code>（允许从 ORM 对象构建），
+        但在路由中并未通过 <code>ResumeBrief.model_validate(r)</code> 直接使用 ORM 对象，
+        而是手动从 <code>r.structured_data</code> JSON 字段中提取值后逐字段构造。
+        两种方式混用，代码风格不统一。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">N3. i18n 翻译键覆盖完整</span>
+    <span class="badge badge-info">信息</span>
+  </div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd><code>zh.json</code> 和 <code>en.json</code> 翻译键结构一致，当前 diff 新增了
+        <code>jd.subtitle</code>、<code>resume.subtitle</code>、<code>match.subtitle</code> 的翻译。
+        两个翻译文件均完整覆盖所有用户可见文本。建议添加 CI 步骤验证两个文件的键集合一致。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">N4. PostgreSQL 专用代码残留</span>
+    <span class="badge badge-low">低</span>
+  </div>
+  <div class="finding-file">backend/requirements.txt, backend/db/init.sql</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd><code>requirements.txt</code> 中保留了 <code>pgvector==0.3.6</code> 和 <code>asyncpg==0.30.0</code>，
+        <code>db/init.sql</code> 创建 <code>vector</code> 和 <code>pg_trgm</code> 扩展。
+        但当前代码实际使用 SQLite + sqlite-vec。这些 PostgreSQL 专用文件和依赖在当前开发流中不可用且未使用。</dd>
+      <dt>建议</dt>
+      <dd>将 PostgreSQL 依赖设为可选（extras），或分离为 <code>requirements-pg.txt</code>。
+        在 README 中明确说明当前数据库切换策略。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">N5. Alembic 迁移版本与环境不一致</span>
+    <span class="badge badge-medium">中</span>
+  </div>
+  <div class="finding-file">backend/alembic/versions/0001_initial_schema.py</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd>Alembic 迁移 0001 的 downgrade 函数为空 (<code>pass</code>)，无法回滚。
+        迁移代码使用 PostgreSQL 特有语法（<code>pgvector</code>、<code>HNSW</code>、<code>GIN</code>），
+        但在 SQLite 环境中 Alembic 不会运行这些迁移（开发环境使用 <code>init_db()</code>）。
+        这导致开发/生产数据库 schema 的创建路径不一致。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="finding">
+  <div class="finding-header">
+    <span class="finding-title">N6. 路由方法命名风格不一致</span>
+    <span class="badge badge-low">低</span>
+  </div>
+  <div class="finding-file">backend/app/api/routes/ 各文件</div>
+  <div class="finding-detail">
+    <dl>
+      <dt>描述</dt>
+      <dd>部分端点函数使用了类型注解（如 <code>-> MatchResponse</code>），部分未使用。
+        部分函数使用 docstring，部分未使用。建议统一风格。</dd>
+    </dl>
+  </div>
+</div>
+
+<hr>
+
+<!-- ============== REMEDIATION ============== -->
+<h2 id="remediation">7. 修复建议（按优先级排序）</h2>
+
+<table>
+  <tr><th style="width:60px">优先级</th><th>类别</th><th>问题</th><th>建议操作</th><th style="width:80px">工作量</th></tr>
+
+  <tr>
+    <td class="priority P0">P0</td>
+    <td>安全</td>
+    <td>S1: 认证绕过风险</td>
+    <td>引入 ENVIRONMENT 配置，生产环境强制要求 AUTH_API_KEY，启动时拒绝空值</td>
+    <td>小</td>
+  </tr>
+  <tr>
+    <td class="priority P0">P0</td>
+    <td>安全</td>
+    <td>S2: PII 加密密钥硬编码</td>
+    <td>检测默认值并拒绝启动；或使用 Fernet.generate_key() 自动生成并存储</td>
+    <td>小</td>
+  </tr>
+  <tr>
+    <td class="priority P0">P0</td>
+    <td>可靠性</td>
+    <td>R2: 健康检查始终就绪</td>
+    <td>移除 <code>or True</code>，实际检查 embedding 模型加载状态</td>
+    <td>极小</td>
+  </tr>
+
+  <tr>
+    <td class="priority P1">P1</td>
+    <td>代码质量</td>
+    <td>C1: Schema UUID vs DB String(36) 类型不匹配</td>
+    <td>统一 Schema 使用 str 类型，或 DB 使用 UUID 类型</td>
+    <td>中</td>
+  </tr>
+  <tr>
+    <td class="priority P1">P1</td>
+    <td>安全</td>
+    <td>S3: localStorage Token 存储</td>
+    <td>添加 build-time 检查；长期迁移到 HttpOnly Cookie 方案</td>
+    <td>中</td>
+  </tr>
+  <tr>
+    <td class="priority P1">P1</td>
+    <td>可靠性</td>
+    <td>R1: 零测试覆盖</td>
+    <td>优先添加 qualification gate 单元测试 → LLM 解析测试 → API 集成测试</td>
+    <td>大</td>
+  </tr>
+  <tr>
+    <td class="priority P1">P1</td>
+    <td>代码质量</td>
+    <td>C5: _build_in_params 空列表处理</td>
+    <td>在调用方添加空列表守卫，避免生成无效 SQL</td>
+    <td>小</td>
+  </tr>
+
+  <tr>
+    <td class="priority P2">P2</td>
+    <td>可靠性</td>
+    <td>R5: FTS5 初始化竞态风险</td>
+    <td>在启动时（lifespan）一次性初始化 FTS5 表</td>
+    <td>小</td>
+  </tr>
+  <tr>
+    <td class="priority P2">P2</td>
+    <td>安全</td>
+    <td>S4: 文件上传无大小限制</td>
+    <td>添加文件大小校验（简历 &lt; 10MB，JD &lt; 5MB）</td>
+    <td>小</td>
+  </tr>
+  <tr>
+    <td class="priority P2">P2</td>
+    <td>可靠性</td>
+    <td>R4: DB 迁移兼容性</td>
+    <td>统一开发/生产数据库创建路径；添加数据库类型检测</td>
+    <td>中</td>
+  </tr>
+  <tr>
+    <td class="priority P2">P2</td>
+    <td>安全</td>
+    <td>S5: 未使用依赖 (python-jose, passlib)</td>
+    <td>从 requirements.txt 移除或添加使用说明</td>
+    <td>极小</td>
+  </tr>
+  <tr>
+    <td class="priority P2">P2</td>
+    <td>代码质量</td>
+    <td>C2: datetime.utcnow 弃用</td>
+    <td>替换为 datetime.now(datetime.UTC)</td>
+    <td>小</td>
+  </tr>
+  <tr>
+    <td class="priority P2">P2</td>
+    <td>代码质量</td>
+    <td>C7: 前端 JS 包过大</td>
+    <td>路由级代码分割 + Mantine 独立 chunk</td>
+    <td>中</td>
+  </tr>
+
+  <tr>
+    <td class="priority P3">P3</td>
+    <td>代码质量</td>
+    <td>C3: JD 更新无效查询</td>
+    <td>删除无用的 select 语句</td>
+    <td>极小</td>
+  </tr>
+  <tr>
+    <td class="priority P3">P3</td>
+    <td>代码质量</td>
+    <td>C4: _build_chunks 未使用参数</td>
+    <td>移除 resume_id 参数</td>
+    <td>极小</td>
+  </tr>
+  <tr>
+    <td class="priority P3">P3</td>
+    <td>代码质量</td>
+    <td>C6: 数据库连接私有属性访问</td>
+    <td>寻找更稳定的公开 API 或添加版本检查</td>
+    <td>小</td>
+  </tr>
+  <tr>
+    <td class="priority P3">P3</td>
+    <td>一致性</td>
+    <td>N2, N5, N6: 代码风格不一致</td>
+    <td>统一类型注解、docstring 风格，清理 PostgreSQL 残留</td>
+    <td>小</td>
+  </tr>
+  <tr>
+    <td class="priority P3">P3</td>
+    <td>可靠性</td>
+    <td>R6: LLM 回退分数不准确</td>
+    <td>在回退路径中也应用资格关卡</td>
+    <td>小</td>
+  </tr>
+  <tr>
+    <td class="priority P3">P3</td>
+    <td>一致性</td>
+    <td>N1: 前后端类型对齐</td>
+    <td>使用 openapi-typescript 自动生成前端类型</td>
+    <td>中</td>
+  </tr>
+</table>
+
+<hr>
+
+<!-- ============== APPENDIX ============== -->
+<h2 id="appendix">8. 附录</h2>
+
+<h3>8.1 文件清单</h3>
+
+<table>
+  <tr><th>路径</th><th>行数 (估算)</th><th>用途</th></tr>
+  <tr><td>backend/app/main.py</td><td>73</td><td>FastAPI 应用入口，路由注册，健康检查</td></tr>
+  <tr><td>backend/app/config.py</td><td>35</td><td>Pydantic Settings 配置管理</td></tr>
+  <tr><td>backend/app/database.py</td><td>47</td><td>异步引擎、会话工厂、sqlite-vec 初始化</td></tr>
+  <tr><td>backend/app/models/db.py</td><td>159</td><td>SQLAlchemy ORM 模型（8 个表）</td></tr>
+  <tr><td>backend/app/models/schemas.py</td><td>239</td><td>Pydantic 请求/响应 Schema</td></tr>
+  <tr><td>backend/app/middleware/auth.py</td><td>34</td><td>Bearer Token 认证依赖</td></tr>
+  <tr><td>backend/app/services/parser.py</td><td>~60</td><td>PDF/DOCX/TXT 文本提取</td></tr>
+  <tr><td>backend/app/services/pii.py</td><td>94</td><td>PII 检测、脱敏、加密服务</td></tr>
+  <tr><td>backend/app/services/embedding.py</td><td>73</td><td>BGE-M3 向量化服务（单例）</td></tr>
+  <tr><td>backend/app/services/deepseek_client.py</td><td>160</td><td>DeepSeek LLM API 客户端</td></tr>
+  <tr><td>backend/app/services/search.py</td><td>408</td><td>双路 RAG 检索（向量 + BM25 + Rank Fusion）</td></tr>
+  <tr><td>backend/app/services/qualification.py</td><td>83</td><td>确定性资格关卡</td></tr>
+  <tr><td>backend/app/api/routes/resumes.py</td><td>287</td><td>简历 CRUD + 上传/解析</td></tr>
+  <tr><td>backend/app/api/routes/jds.py</td><td>260</td><td>JD CRUD + 文件解析</td></tr>
+  <tr><td>backend/app/api/routes/matches.py</td><td>415</td><td>人岗匹配引擎</td></tr>
+  <tr><td>backend/app/api/routes/historical.py</td><td>~120</td><td>历史入职记录</td></tr>
+  <tr><td>backend/app/api/routes/outcomes.py</td><td>~140</td><td>候选人决策记录</td></tr>
+  <tr><td>backend/app/api/routes/stats.py</td><td>~60</td><td>仪表盘统计</td></tr>
+  <tr><td>backend/app/prompts/*.py</td><td>~180</td><td>LLM 提示模板（resume/JD/match）</td></tr>
+  <tr><td>frontend/src/App.tsx</td><td>25</td><td>路由配置</td></tr>
+  <tr><td>frontend/src/api/client.ts</td><td>68</td><td>API 客户端封装</td></tr>
+  <tr><td>frontend/src/api/types.ts</td><td>~120</td><td>TypeScript 类型定义</td></tr>
+  <tr><td>frontend/src/hooks/useApi.ts</td><td>73</td><td>useQuery / useMutation 自定义 Hooks</td></tr>
+  <tr><td>frontend/src/pages/*/index.tsx</td><td>~1500</td><td>7 个页面组件</td></tr>
+  <tr><td>frontend/src/components/shared/*.tsx</td><td>~500</td><td>10 个共享组件</td></tr>
+  <tr><td>frontend/src/i18n/{zh,en}.json</td><td>~250</td><td>双语翻译文件</td></tr>
+  <tr><td>frontend/src/theme/*.ts</td><td>~150</td><td>Mantine 主题配置</td></tr>
+</table>
+
+<h3>8.2 依赖版本清单</h3>
+
+<h4>后端 (requirements.txt)</h4>
+<table>
+  <tr><th>包</th><th>版本</th><th>用途</th><th>风险提示</th></tr>
+  <tr><td>fastapi</td><td>0.115.6</td><td>Web 框架</td><td></td></tr>
+  <tr><td>uvicorn[standard]</td><td>0.34.0</td><td>ASGI 服务器</td><td></td></tr>
+  <tr><td>sqlalchemy[asyncio]</td><td>2.0.36</td><td>异步 ORM</td><td></td></tr>
+  <tr><td>asyncpg</td><td>0.30.0</td><td>PostgreSQL 驱动</td><td>仅在 PG 环境使用</td></tr>
+  <tr><td>alembic</td><td>1.14.1</td><td>数据库迁移</td><td></td></tr>
+  <tr><td>pydantic</td><td>2.10.4</td><td>数据验证</td><td></td></tr>
+  <tr><td>pydantic-settings</td><td>2.7.1</td><td>配置管理</td><td></td></tr>
+  <tr><td>sentence-transformers</td><td>3.3.1</td><td>BGE-M3 嵌入模型</td><td>首次加载需下载模型 (~2GB)</td></tr>
+  <tr><td>pymupdf</td><td>1.25.1</td><td>PDF 文本提取</td><td></td></tr>
+  <tr><td>python-docx</td><td>1.1.2</td><td>DOCX 文本提取</td><td></td></tr>
+  <tr><td>httpx</td><td>0.28.1</td><td>HTTP 客户端 (DeepSeek)</td><td></td></tr>
+  <tr><td>python-jose</td><td>3.3.0</td><td>JWT</td><td class="orange">未使用 — 建议移除</td></tr>
+  <tr><td>passlib[bcrypt]</td><td>1.7.4</td><td>密码哈希</td><td class="orange">未使用 — 建议移除</td></tr>
+  <tr><td>cryptography</td><td>44.0.0</td><td>Fernet PII 加密</td><td></td></tr>
+  <tr><td>pgvector</td><td>0.3.6</td><td>PG 向量扩展</td><td>仅在 PG 环境使用</td></tr>
+  <tr><td>tenacity</td><td>9.0.0</td><td>API 调用重试</td><td></td></tr>
+</table>
+
+<h4>前端 (package.json)</h4>
+<table>
+  <tr><th>包</th><th>版本</th><th>用途</th></tr>
+  <tr><td>react</td><td>^18.3.1</td><td>UI 框架</td></tr>
+  <tr><td>react-router-dom</td><td>^7.15.0</td><td>客户端路由</td></tr>
+  <tr><td>@mantine/core</td><td>^7.15.3</td><td>UI 组件库</td></tr>
+  <tr><td>@mantine/hooks</td><td>^7.15.3</td><td>React Hooks</td></tr>
+  <tr><td>@mantine/notifications</td><td>^7.15.3</td><td>通知系统</td></tr>
+  <tr><td>i18next</td><td>^24.2.1</td><td>国际化框架</td></tr>
+  <tr><td>react-i18next</td><td>^15.2.0</td><td>i18next React 绑定</td></tr>
+  <tr><td>@tabler/icons-react</td><td>^3.27.1</td><td>图标库</td></tr>
+  <tr><td>typescript</td><td>^5.7.3</td><td>类型检查</td></tr>
+  <tr><td>vite</td><td>^6.0.7</td><td>构建工具</td></tr>
+</table>
+
+<h3>8.3 验证结果</h3>
+
+<table>
+  <tr><th>验证项</th><th>命令/方法</th><th>结果</th></tr>
+  <tr><td>前端构建 + 类型检查</td><td><code>npm run build</code> (tsc && vite build)</td><td class="green">通过 (2.26s)</td></tr>
+  <tr><td>前端 JS 包大小</td><td>构建输出 554 KB (gzip 171 KB)</td><td class="orange">超过 500 KB 阈值</td></tr>
+  <tr><td>后端语法检查</td><td><code>python -m compileall backend/app</code></td><td class="green">通过</td></tr>
+  <tr><td>Alembic 语法检查</td><td><code>python -m compileall backend/alembic</code></td><td class="green">通过</td></tr>
+  <tr><td>Pydantic Schema 导入</td><td>静态检查所有 Schema 导入</td><td class="green">通过</td></tr>
+  <tr><td>i18n 键一致性</td><td>手动对比 zh.json ↔ en.json</td><td class="green">通过</td></tr>
+  <tr><td>Docker 集成</td><td>docker compose up</td><td class="orange">未运行</td></tr>
+  <tr><td>LLM/BGE 运行时</td><td>端到端 API 调用</td><td class="orange">未验证</td></tr>
+  <tr><td>测试套件</td><td>pytest / vitest</td><td class="red">不存在</td></tr>
+  <tr><td>CI/CD 流水线</td><td>GitHub Actions</td><td class="red">不存在</td></tr>
+</table>
+
+<h3>8.4 参考文档</h3>
+<ul>
+  <li>现有评审报告: <code>docs/REVIEW_REPORT.md</code></li>
+  <li>现有测试报告: <code>docs/TEST_REPORT.md</code></li>
+  <li>项目 README: <code>README.md</code></li>
+  <li>用户手册: <code>Agent_TA_Manual.html</code>, <code>USER_GUIDE.html</code></li>
+  <li>IT 指南: <code>IT_GUIDE.html</code></li>
+</ul>
+
+<hr>
+<p style="text-align: center; color: var(--text-muted); padding-top: 1rem;">
+  Agent_TA 全面代码评审报告 · 生成于 2026-05-14 · 共发现 0 Critical / 7 High / 9 Medium / 5 Low / 6 Info
+</p>
+
+</body>
+</html>

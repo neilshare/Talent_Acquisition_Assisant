@@ -27,15 +27,15 @@ def _serialize_embedding(embedding: list[float]) -> bytes:
 
 
 def _build_in_params(prefix: str, items: list) -> tuple[str, dict]:
-    """构建动态 IN (:p0, :p1, ...) 参数，替代 PostgreSQL ANY(:array)"""
+    """构建动态 IN (:p0, :p1, ...) 参数，避免使用数据库特定的数组语法"""
     if not items:
-        return "('__empty__')", {}
+        raise ValueError("_build_in_params called with empty list — caller must guard this path")
     placeholders = ", ".join(f":{prefix}_{i}" for i in range(len(items)))
     params = {f"{prefix}_{i}": v for i, v in enumerate(items)}
     return f"({placeholders})", params
 
 
-async def _ensure_fts5_tables(session: AsyncSession):
+async def ensure_fts5_tables(session: AsyncSession):
     """创建 FTS5 全文搜索虚拟表及同步触发器（幂等）"""
     # resume_chunks FTS5
     await session.execute(text("""
@@ -49,25 +49,28 @@ async def _ensure_fts5_tables(session: AsyncSession):
         SELECT id, chunk_text FROM resume_chunks
     """))
     # 同步触发器
+    await session.execute(text("DROP TRIGGER IF EXISTS rc_fts_insert"))
+    await session.execute(text("DROP TRIGGER IF EXISTS rc_fts_delete"))
+    await session.execute(text("DROP TRIGGER IF EXISTS rc_fts_update"))
     await session.execute(text("""
-        CREATE TRIGGER IF NOT EXISTS rc_fts_insert AFTER INSERT ON resume_chunks
+        CREATE TRIGGER rc_fts_insert AFTER INSERT ON resume_chunks
         BEGIN
             INSERT INTO resume_chunks_fts(chunk_id, chunk_text)
             VALUES (new.id, new.chunk_text);
         END
     """))
     await session.execute(text("""
-        CREATE TRIGGER IF NOT EXISTS rc_fts_delete AFTER DELETE ON resume_chunks
+        CREATE TRIGGER rc_fts_delete AFTER DELETE ON resume_chunks
         BEGIN
-            INSERT INTO resume_chunks_fts(resume_chunks_fts, chunk_id, chunk_text)
-            VALUES ('delete', old.id, old.chunk_text);
+            DELETE FROM resume_chunks_fts
+            WHERE chunk_id = old.id;
         END
     """))
     await session.execute(text("""
-        CREATE TRIGGER IF NOT EXISTS rc_fts_update AFTER UPDATE ON resume_chunks
+        CREATE TRIGGER rc_fts_update AFTER UPDATE ON resume_chunks
         BEGIN
-            INSERT INTO resume_chunks_fts(resume_chunks_fts, chunk_id, chunk_text)
-            VALUES ('delete', old.id, old.chunk_text);
+            DELETE FROM resume_chunks_fts
+            WHERE chunk_id = old.id;
             INSERT INTO resume_chunks_fts(chunk_id, chunk_text)
             VALUES (new.id, new.chunk_text);
         END
@@ -83,30 +86,39 @@ async def _ensure_fts5_tables(session: AsyncSession):
         INSERT OR IGNORE INTO jd_chunks_fts(chunk_id, chunk_text)
         SELECT id, chunk_text FROM jd_chunks
     """))
+    await session.execute(text("DROP TRIGGER IF EXISTS jdc_fts_insert"))
+    await session.execute(text("DROP TRIGGER IF EXISTS jdc_fts_delete"))
+    await session.execute(text("DROP TRIGGER IF EXISTS jdc_fts_update"))
     await session.execute(text("""
-        CREATE TRIGGER IF NOT EXISTS jdc_fts_insert AFTER INSERT ON jd_chunks
+        CREATE TRIGGER jdc_fts_insert AFTER INSERT ON jd_chunks
         BEGIN
             INSERT INTO jd_chunks_fts(chunk_id, chunk_text)
             VALUES (new.id, new.chunk_text);
         END
     """))
     await session.execute(text("""
-        CREATE TRIGGER IF NOT EXISTS jdc_fts_delete AFTER DELETE ON jd_chunks
+        CREATE TRIGGER jdc_fts_delete AFTER DELETE ON jd_chunks
         BEGIN
-            INSERT INTO jd_chunks_fts(jd_chunks_fts, chunk_id, chunk_text)
-            VALUES ('delete', old.id, old.chunk_text);
+            DELETE FROM jd_chunks_fts
+            WHERE chunk_id = old.id;
         END
     """))
     await session.execute(text("""
-        CREATE TRIGGER IF NOT EXISTS jdc_fts_update AFTER UPDATE ON jd_chunks
+        CREATE TRIGGER jdc_fts_update AFTER UPDATE ON jd_chunks
         BEGIN
-            INSERT INTO jd_chunks_fts(jd_chunks_fts, chunk_id, chunk_text)
-            VALUES ('delete', old.id, old.chunk_text);
+            DELETE FROM jd_chunks_fts
+            WHERE chunk_id = old.id;
             INSERT INTO jd_chunks_fts(chunk_id, chunk_text)
             VALUES (new.id, new.chunk_text);
         END
     """))
     await session.commit()
+
+
+def _sanitize_fts5_query(text: str) -> str:
+    """将用户文本包裹为 FTS5 字面量短语，避免 - 等特殊字符被解析为列名"""
+    escaped = text.replace('"', '""')
+    return f'"{escaped}"'
 
 
 class SearchService:
@@ -132,10 +144,7 @@ class SearchService:
             top_k = settings.top_k_candidates
 
         query_vec = _serialize_embedding(jd_embedding)
-        bm25_query = jd_text[:1000] if jd_text else ""
-
-        # 确保 FTS5 表已创建
-        await _ensure_fts5_tables(session)
+        bm25_query = _sanitize_fts5_query(jd_text[:1000]) if jd_text else ""
 
         # 向量搜索
         vector_query = text("""

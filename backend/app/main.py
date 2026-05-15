@@ -7,16 +7,24 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import historical, jds, matches, outcomes, resumes, stats
-from app.config import settings
+from app.config import settings, validate_runtime_settings
 
 logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """应用生命周期：启动时初始化 embedding 模型，校验配置"""
+    """应用生命周期：启动时初始化 embedding 模型、FTS5 表，校验配置"""
+    validate_runtime_settings()
+
     from app.services.embedding import get_embedding_service
     get_embedding_service()
+
+    # 初始化 FTS5 全文搜索虚拟表（避免运行时并发创建）
+    from app.database import AsyncSessionLocal
+    from app.services.search import ensure_fts5_tables
+    async with AsyncSessionLocal() as session:
+        await ensure_fts5_tables(session)
 
     if not settings.deepseek_api_key:
         logger.warning(
@@ -61,12 +69,14 @@ async def readiness_check():
     from app.services.embedding import get_embedding_service
     emb_svc = get_embedding_service()
     embedding_loaded = emb_svc.is_loaded
+    embedding_available = embedding_loaded or emb_svc.is_available
     api_key_configured = bool(settings.deepseek_api_key)
 
-    ready = embedding_loaded or True  # 模型懒加载，首次请求时才加载
+    ready = embedding_available
     return {
         "ready": ready,
         "embedding_loaded": embedding_loaded,
+        "embedding_available": embedding_available,
         "api_key_configured": api_key_configured,
         "service": "Agent_TA",
     }

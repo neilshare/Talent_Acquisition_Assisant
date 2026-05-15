@@ -1,7 +1,7 @@
 """数据库 ORM 模型"""
 
 import uuid
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import (JSON, CheckConstraint, Column, Date, DateTime, Float,
                         ForeignKey, Index, Integer, LargeBinary, String, Text,
@@ -33,8 +33,8 @@ class Resume(Base):
     structured_data = Column(JSON, nullable=True)
     status = Column(String(20), default="candidate", index=True)
     parse_confidence = Column(Float, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
+    updated_at = Column(DateTime, default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC))
 
     pii = relationship("ResumePII", back_populates="resume", uselist=False, cascade="all, delete-orphan")
     chunks = relationship("ResumeChunk", back_populates="resume", cascade="all, delete-orphan")
@@ -82,8 +82,8 @@ class JobDescription(Base):
     department = Column(String(200), nullable=True)
     location = Column(String(200), nullable=True)
     status = Column(String(20), default="open", index=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
+    updated_at = Column(DateTime, default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC))
 
     chunks = relationship("JDChunk", back_populates="jd", cascade="all, delete-orphan")
     historical_hires = relationship("HistoricalHire", back_populates="jd", cascade="all, delete-orphan")
@@ -114,7 +114,7 @@ class HistoricalHire(Base):
     hire_date = Column(Date, nullable=True)
     performance_rating = Column(String(50), nullable=True)
     source = Column(String(100), default="manual")
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
 
     jd = relationship("JobDescription", back_populates="historical_hires")
     resume = relationship("Resume")
@@ -138,8 +138,8 @@ class CandidateOutcome(Base):
     decision_notes = Column(Text, nullable=True)
     decision_date = Column(Date, nullable=True)
     source = Column(String(100), default="manual", nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
+    updated_at = Column(DateTime, default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC))
 
     jd = relationship("JobDescription", back_populates="candidate_outcomes")
     resume = relationship("Resume")
@@ -153,6 +153,6 @@ class MatchResult(Base):
     benchmark_jd_ids = Column(JSON, nullable=True)  # 历史标杆 JD ID 列表
     benchmark_resume_ids = Column(JSON, nullable=True)  # 历史标杆简历 ID 列表
     ranked_results = Column(JSON, nullable=False)  # 排序后的候选人列表 + 评分 + 解释
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
 
     jd = relationship("JobDescription")

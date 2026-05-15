@@ -24,7 +24,7 @@ export function SettingsPage() {
 
       <Stack gap="lg">
         <Paper withBorder radius="lg" p="lg">
-          <Text fw={800} size="md" mb="md" c="gray.0">
+          <Text fw={800} size="md" mb="md">
             {t("settings.theme_settings")}
           </Text>
           <SegmentedControl
@@ -40,11 +40,11 @@ export function SettingsPage() {
         </Paper>
 
         <Card withBorder shadow="sm" radius="lg" padding="lg">
-          <Text fw={800} size="md" mb="md" c="gray.0">
+          <Text fw={800} size="md" mb="md">
             System status
           </Text>
           <Group align="center" mb="sm">
-            <Text size="md" c="gray.4">
+            <Text size="md" c="dimmed">
               API service:
             </Text>
             {loading ? (
@@ -62,7 +62,7 @@ export function SettingsPage() {
             )}
           </Group>
           {health && (
-            <Text size="md" c="gray.4">
+            <Text size="md" c="dimmed">
               Service: {health.service} · Status: {health.status}
             </Text>
           )}
