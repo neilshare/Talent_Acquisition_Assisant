@@ -38,6 +38,8 @@
     "title": "职位名称",
     "department": "部门",
     "location": "工作地点",
+    "vacancy_count": "空缺数",
+    "vacancy_count_placeholder": "未设置",
     "raw_text": "JD 原文",
     "status_open": "招聘中",
     "status_closed": "已关闭",

@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from "react";
-import { Modal, TextInput, Textarea, Stack, SegmentedControl, Text } from "@mantine/core";
+import { Modal, NumberInput, TextInput, Textarea, Stack, SegmentedControl, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { GradientButton } from "../../components/shared/GradientButton";
 import { useMutation } from "../../hooks/useApi";
@@ -17,6 +17,7 @@ export function JDCreateModal({ opened, onClose, onSuccess }: JDCreateModalProps
   const [title, setTitle] = useState("");
   const [department, setDepartment] = useState("");
   const [location, setLocation] = useState("");
+  const [vacancyCount, setVacancyCount] = useState<number | "">("");
   const [rawText, setRawText] = useState("");
   const { execute, loading } = useMutation(createJD);
 
@@ -47,12 +48,21 @@ export function JDCreateModal({ opened, onClose, onSuccess }: JDCreateModalProps
     [title]
   );
 
+  const normalizedVacancyCount = vacancyCount === "" ? null : vacancyCount;
+
   const handleSubmit = async () => {
     try {
-      await execute({ title, department, location, raw_text: rawText });
+      await execute({
+        title,
+        department,
+        location,
+        raw_text: rawText,
+        vacancy_count: normalizedVacancyCount,
+      });
       setTitle("");
       setDepartment("");
       setLocation("");
+      setVacancyCount("");
       setRawText("");
       setSelectedFile("");
       setMode("manual");
@@ -66,6 +76,7 @@ export function JDCreateModal({ opened, onClose, onSuccess }: JDCreateModalProps
     setTitle("");
     setDepartment("");
     setLocation("");
+    setVacancyCount("");
     setRawText("");
     setSelectedFile("");
     setMode("manual");
@@ -92,6 +103,14 @@ export function JDCreateModal({ opened, onClose, onSuccess }: JDCreateModalProps
           value={location}
           onChange={(e) => setLocation(e.target.value)}
           required
+        />
+        <NumberInput
+          label={t("jd.vacancy_count")}
+          placeholder={t("jd.vacancy_count_placeholder")}
+          value={vacancyCount}
+          onChange={(value) => setVacancyCount(typeof value === "number" ? value : "")}
+          min={0}
+          allowDecimal={false}
         />
 
         <SegmentedControl

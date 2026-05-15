@@ -98,9 +98,17 @@ export interface JDResponse {
   raw_text: string;
   department: string;
   location: string;
+  vacancy_count: number | null;
   status: string;
   structured_data: ParsedJD | null;
   created_at: string;
+}
+
+export interface JDVacancySummary {
+  open_jds: number;
+  jds_with_vacancy_count: number;
+  jds_without_vacancy_count: number;
+  total_vacancies: number;
 }
 
 // ── Match types ──

@@ -38,6 +38,8 @@
     "title": "Job Title",
     "department": "Department",
     "location": "Location",
+    "vacancy_count": "Vacancy Count",
+    "vacancy_count_placeholder": "Not set",
     "raw_text": "JD Text",
     "status_open": "Open",
     "status_closed": "Closed",
