@@ -5,7 +5,7 @@ import logging
 import time
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, UploadFile
-from sqlalchemy import delete as sa_delete, select
+from sqlalchemy import case, delete as sa_delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -13,7 +13,13 @@ from app.database import AsyncSessionLocal, get_session
 from app.middleware.auth import require_auth
 from app.services.search import _serialize_embedding
 from app.models.db import JDChunk, JobDescription
-from app.models.schemas import JDCreateRequest, JDResponse, JDUpdateRequest, ParsedJD
+from app.models.schemas import (
+    JDCreateRequest,
+    JDResponse,
+    JDUpdateRequest,
+    JDVacancySummaryResponse,
+    ParsedJD,
+)
 from app.services.embedding import get_embedding_service
 from app.services.deepseek_client import deepseek
 from app.services.parser import extract_text
@@ -68,6 +74,7 @@ async def create_jd(
         structured_data=ParsedJD(title=req.title, department=req.department, location=req.location).model_dump(),
         department=req.department,
         location=req.location,
+        vacancy_count=req.vacancy_count,
     )
     session.add(jd)
     await session.flush()
@@ -89,6 +96,7 @@ async def create_jd(
         raw_text=jd.raw_text,
         department=jd.department,
         location=jd.location,
+        vacancy_count=jd.vacancy_count,
         status=jd.status,
         structured_data=ParsedJD(title=req.title, department=req.department, location=req.location),
         created_at=jd.created_at,
@@ -119,12 +127,43 @@ async def list_jds(
             title=jd.title,
             department=jd.department,
             location=jd.location,
+            vacancy_count=jd.vacancy_count,
             status=jd.status,
             structured_data=ParsedJD(**jd.structured_data) if jd.structured_data else None,
             created_at=jd.created_at,
         )
         for jd in jds
     ]
+
+
+@router.get("/vacancies/summary", response_model=JDVacancySummaryResponse)
+async def get_jd_vacancy_summary(
+    session: AsyncSession = Depends(get_session),
+):
+    """汇总开放职位的空缺数"""
+    result = await session.execute(
+        select(
+            func.count(JobDescription.id),
+            func.count(JobDescription.vacancy_count),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (JobDescription.vacancy_count.is_(None), 1),
+                        else_=0,
+                    )
+                ),
+                0,
+            ),
+            func.coalesce(func.sum(JobDescription.vacancy_count), 0),
+        ).where(JobDescription.status == "open")
+    )
+    open_jds, with_count, without_count, total_vacancies = result.one()
+    return JDVacancySummaryResponse(
+        open_jds=int(open_jds or 0),
+        jds_with_vacancy_count=int(with_count or 0),
+        jds_without_vacancy_count=int(without_count or 0),
+        total_vacancies=int(total_vacancies or 0),
+    )
 
 
 @router.get("/{jd_id}", response_model=JDResponse)
@@ -146,6 +185,7 @@ async def get_jd(
         raw_text=jd.raw_text,
         department=jd.department,
         location=jd.location,
+        vacancy_count=jd.vacancy_count,
         status=jd.status,
         structured_data=ParsedJD(**jd.structured_data) if jd.structured_data else None,
         created_at=jd.created_at,
@@ -194,7 +234,6 @@ async def update_jd(
         # 重新生成 chunks 和 embeddings
         structured = ParsedJD(**jd.structured_data)
         # 删除旧 chunks
-        from sqlalchemy import delete as sa_delete
         await session.execute(
             sa_delete(JDChunk).where(JDChunk.jd_id == jd_id)
         )
@@ -228,6 +267,7 @@ async def update_jd(
         raw_text=jd.raw_text,
         department=jd.department,
         location=jd.location,
+        vacancy_count=jd.vacancy_count,
         status=jd.status,
         structured_data=ParsedJD(**jd.structured_data) if jd.structured_data else None,
         created_at=jd.created_at,

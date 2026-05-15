@@ -152,6 +152,7 @@ class JDCreateRequest(BaseModel):
     raw_text: str
     department: str = ""
     location: str = ""
+    vacancy_count: int | None = Field(default=None, ge=0)
 
 
 class JDUpdateRequest(BaseModel):
@@ -159,6 +160,7 @@ class JDUpdateRequest(BaseModel):
     raw_text: str | None = None
     department: str | None = None
     location: str | None = None
+    vacancy_count: int | None = Field(default=None, ge=0)
 
 
 class JDResponse(BaseModel):
@@ -167,11 +169,19 @@ class JDResponse(BaseModel):
     raw_text: str = ""
     department: str = ""
     location: str = ""
+    vacancy_count: int | None = None
     status: str = "open"
     structured_data: ParsedJD | None = None
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class JDVacancySummaryResponse(BaseModel):
+    open_jds: int = 0
+    jds_with_vacancy_count: int = 0
+    jds_without_vacancy_count: int = 0
+    total_vacancies: int = 0
 
 
 # ── 历史入职 ──
