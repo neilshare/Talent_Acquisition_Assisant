@@ -81,6 +81,7 @@ class JobDescription(Base):
     structured_data = Column(JSON, nullable=True)
     department = Column(String(200), nullable=True)
     location = Column(String(200), nullable=True)
+    vacancy_count = Column(Integer, nullable=True)
     status = Column(String(20), default="open", index=True)
     created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
     updated_at = Column(DateTime, default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC))

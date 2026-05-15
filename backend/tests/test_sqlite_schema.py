@@ -24,9 +24,14 @@ class SQLiteSchemaTests(unittest.TestCase):
                     "SELECT name FROM sqlite_master WHERE type IN ('table', 'view')"
                 )
             }
+            jd_columns = {
+                row[1]
+                for row in conn.execute("PRAGMA table_info(jds)")
+            }
             conn.close()
 
         self.assertIn("resumes", tables)
         self.assertIn("resume_chunks", tables)
         self.assertIn("candidate_outcomes", tables)
         self.assertIn("match_results", tables)
+        self.assertIn("vacancy_count", jd_columns)
