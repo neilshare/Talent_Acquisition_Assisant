@@ -7,25 +7,47 @@ os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///data/test_jd_vacancies.db"
 
 from fastapi import BackgroundTasks
 from pydantic import ValidationError
+from sqlalchemy import delete as sa_delete
 
 from app.api.routes import jds as jds_routes
 from app.api.routes.jds import create_jd, list_jds, update_jd
-from app.database import AsyncSessionLocal, init_db
-from app.models.db import JobDescription
+from app.database import AsyncSessionLocal, engine, init_db
+from app.models.db import (
+    CandidateOutcome,
+    HistoricalHire,
+    JDChunk,
+    JobDescription,
+    MatchResult,
+)
 from app.models.schemas import JDCreateRequest, JDUpdateRequest
+
+TEST_DB_PATH = Path("data/test_jd_vacancies.db")
+
+
+async def clear_jd_test_rows():
+    async with AsyncSessionLocal.begin() as session:
+        await session.execute(sa_delete(CandidateOutcome))
+        await session.execute(sa_delete(HistoricalHire))
+        await session.execute(sa_delete(MatchResult))
+        await session.execute(sa_delete(JDChunk))
+        await session.execute(sa_delete(JobDescription))
 
 
 class JDVacancyTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        db_path = Path("data/test_jd_vacancies.db")
-        if db_path.exists():
-            db_path.unlink()
+        if Path(engine.url.database or "") == TEST_DB_PATH:
+            await engine.dispose()
+            if TEST_DB_PATH.exists():
+                TEST_DB_PATH.unlink()
         await init_db()
+        await clear_jd_test_rows()
 
     async def asyncTearDown(self):
-        db_path = Path("data/test_jd_vacancies.db")
-        if db_path.exists():
-            db_path.unlink()
+        await clear_jd_test_rows()
+        if Path(engine.url.database or "") == TEST_DB_PATH:
+            await engine.dispose()
+            if TEST_DB_PATH.exists():
+                TEST_DB_PATH.unlink()
 
     async def test_create_and_list_jd_include_vacancy_count(self):
         async with AsyncSessionLocal() as session:
@@ -112,6 +134,15 @@ class JDVacancyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(summary.jds_with_vacancy_count, 2)
         self.assertEqual(summary.jds_without_vacancy_count, 1)
         self.assertEqual(summary.total_vacancies, 6)
+
+    async def test_vacancy_summary_returns_zeroes_when_no_open_jds(self):
+        async with AsyncSessionLocal() as session:
+            summary = await jds_routes.get_jd_vacancy_summary(session=session)
+
+        self.assertEqual(summary.open_jds, 0)
+        self.assertEqual(summary.jds_with_vacancy_count, 0)
+        self.assertEqual(summary.jds_without_vacancy_count, 0)
+        self.assertEqual(summary.total_vacancies, 0)
 
     def test_negative_vacancy_count_is_rejected(self):
         with self.assertRaises(ValidationError):
