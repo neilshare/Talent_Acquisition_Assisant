@@ -11,8 +11,10 @@ export function createJD(data: {
   return apiClient.post<JDResponse>("/jds/create", data);
 }
 
-export function listJDs(status = "open"): Promise<JDResponse[]> {
-  return apiClient.get<JDResponse[]>("/jds", { status });
+export function listJDs(status?: string): Promise<JDResponse[]> {
+  const params: Record<string, string> = {};
+  if (status) params.status = status;
+  return apiClient.get<JDResponse[]>("/jds", params);
 }
 
 export function getJD(id: string): Promise<JDResponse> {
@@ -25,6 +27,10 @@ export function getJDVacancySummary(): Promise<JDVacancySummary> {
 
 export function parseJDFile(file: File): Promise<{ text: string; filename: string }> {
   return apiClient.upload("/jds/parse-file", file);
+}
+
+export function deleteJD(id: string): Promise<void> {
+  return apiClient.delete<void>(`/jds/${id}`);
 }
 
 export function updateJD(

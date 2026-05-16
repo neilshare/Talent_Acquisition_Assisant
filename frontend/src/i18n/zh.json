@@ -66,7 +66,14 @@
     "supported_formats": "支持 .txt、.docx 格式",
     "edit": "编辑",
     "edit_title": "编辑 JD",
-    "editing": "编辑中"
+    "editing": "编辑中",
+    "list_all": "列出所有JD",
+    "list_all_title": "所有JD",
+    "no_jds_found": "未找到JD",
+    "delete": "删除",
+    "delete_selected": "删除选中",
+    "delete_confirm": "确认删除选中的 {{count}} 个JD？此操作不可撤销。",
+    "delete_single_confirm": "确认删除该JD？此操作不可撤销。"
   },
   "resume": {
     "upload": "上传简历",

@@ -7,7 +7,7 @@ import { DataTable, type Column } from "../../components/shared/DataTable";
 import { EmptyState } from "../../components/shared/EmptyState";
 import { GradientButton } from "../../components/shared/GradientButton";
 import { useQuery, useMutation } from "../../hooks/useApi";
-import { listJDs, getJD, updateJD, getJDVacancySummary } from "../../api/jds";
+import { listJDs, getJD, updateJD, deleteJD, getJDVacancySummary } from "../../api/jds";
 import type { JDResponse, JDVacancySummary } from "../../api/types";
 import { JDCreateModal } from "./JDCreateModal";
 
@@ -27,6 +27,13 @@ export function JDPage() {
   const [editRawText, setEditRawText] = useState("");
   const { execute: executeUpdate, loading: updating } = useMutation(updateJD);
 
+  const [allJds, setAllJds] = useState<JDResponse[] | null>(null);
+  const [allJdsLoading, setAllJdsLoading] = useState(false);
+  const [listDetail, setListDetail] = useState<JDResponse | null>(null);
+  const [listDetailLoading, setListDetailLoading] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
+
   const openVacancySummary = async () => {
     setSummaryLoading(true);
     try {
@@ -40,6 +47,30 @@ export function JDPage() {
     }
   };
 
+  const loadAllJDs = async () => {
+    setAllJdsLoading(true);
+    try {
+      const jds = await listJDs();
+      setAllJds(jds);
+    } catch {
+      notifications.show({ message: t("common.error"), color: "red" });
+    } finally {
+      setAllJdsLoading(false);
+    }
+  };
+
+  const openListDetail = async (jd: JDResponse) => {
+    setListDetailLoading(true);
+    try {
+      const full = await getJD(jd.id);
+      setListDetail(full);
+    } catch {
+      setListDetail(jd);
+    } finally {
+      setListDetailLoading(false);
+    }
+  };
+
   const openDetail = async (jd: JDResponse) => {
     try {
       const full = await getJD(jd.id);
@@ -47,6 +78,42 @@ export function JDPage() {
     } catch {
       setDetail(jd);
     }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.size === 0) return;
+    setDeleting(true);
+    const ids = Array.from(selectedIds);
+    let failed = 0;
+    for (const id of ids) {
+      try {
+        await deleteJD(id);
+      } catch {
+        failed++;
+      }
+    }
+    setDeleting(false);
+    setSelectedIds(new Set());
+    notifications.show({
+      message: t("resume.upload_result", { success: ids.length - failed, fail: failed }),
+      color: failed > 0 ? "orange" : "cyan",
+    });
+    refresh();
+    if (detail && ids.includes(detail.id)) setDetail(null);
+  };
+
+  const handleSingleDelete = async () => {
+    if (!detail) return;
+    setDeleting(true);
+    try {
+      await deleteJD(detail.id);
+      notifications.show({ message: t("common.success"), color: "cyan" });
+      setDetail(null);
+      refresh();
+    } catch {
+      notifications.show({ message: t("common.error"), color: "red" });
+    }
+    setDeleting(false);
   };
 
   const startEditing = () => {
@@ -113,8 +180,16 @@ export function JDPage() {
         subtitle={t("jd.subtitle")}
         actions={
           <Group gap="sm">
+            {selectedIds.size > 0 && (
+              <Button color="red" onClick={handleBulkDelete} loading={deleting} size="sm">
+                {t("jd.delete_selected")} ({selectedIds.size})
+              </Button>
+            )}
             <Button variant="outline" color="cyan" onClick={openVacancySummary} loading={summaryLoading}>
               {t("jd.query_vacancies")}
+            </Button>
+            <Button variant="outline" color="cyan" onClick={loadAllJDs} loading={allJdsLoading}>
+              {t("jd.list_all")}
             </Button>
             <GradientButton onClick={() => setCreateOpen(true)}>{t("jd.create")}</GradientButton>
           </Group>
@@ -127,6 +202,10 @@ export function JDPage() {
         loading={loading}
         onRowClick={openDetail}
         rowKey={(r) => r.id}
+        selectable
+        selectedIds={selectedIds}
+        onSelectionChange={setSelectedIds}
+        getRowId={(r) => r.id}
         emptyState={
           <EmptyState
             title={t("jd.empty")}
@@ -135,6 +214,47 @@ export function JDPage() {
           />
         }
       />
+
+      {allJds !== null && (
+        <Stack gap="md" mt="md">
+          <Group justify="space-between">
+            <Text fw={700} size="lg">{t("jd.list_all_title")}</Text>
+            <Button variant="subtle" color="gray" size="sm" onClick={() => setAllJds(null)}>
+              {t("common.close")}
+            </Button>
+          </Group>
+          {allJds.length === 0 ? (
+            <Text c="dimmed">{t("jd.no_jds_found")}</Text>
+          ) : (
+            allJds.map((jd) => (
+              <Paper
+                key={jd.id}
+                withBorder
+                radius="lg"
+                p="md"
+                style={{ cursor: "pointer" }}
+                onClick={() => openListDetail(jd)}
+              >
+                <Group justify="space-between" align="flex-start">
+                  <Stack gap={4}>
+                    <Text fw={700} size="md">{jd.title}</Text>
+                    <Text c="dimmed" size="sm">
+                      {jd.department} · {jd.location}
+                    </Text>
+                    <Text c="dimmed" size="sm">
+                      {t("jd.vacancy_count")}:{" "}
+                      {jd.vacancy_count == null ? t("jd.vacancy_count_placeholder") : jd.vacancy_count}
+                    </Text>
+                  </Stack>
+                  <Badge color={jd.status === "open" ? "cyan" : "gray"} variant="filled" size="md">
+                    {jd.status === "open" ? t("jd.status_open") : t("jd.status_closed")}
+                  </Badge>
+                </Group>
+              </Paper>
+            ))
+          )}
+        </Stack>
+      )}
 
       <JDCreateModal
         opened={createOpen}
@@ -253,6 +373,9 @@ export function JDPage() {
                 )}
               </Stack>
             )}
+            <Button color="red" variant="subtle" onClick={handleSingleDelete} loading={deleting}>
+              {t("jd.delete")}
+            </Button>
           </Stack>
         )}
 
@@ -300,6 +423,61 @@ export function JDPage() {
             </Group>
           </Stack>
         )}
+      </Modal>
+
+      <Modal
+        opened={!!listDetail}
+        onClose={() => setListDetail(null)}
+        title={listDetail?.title || t("jd.detail")}
+        size="lg"
+      >
+        {listDetailLoading ? (
+          <Text c="dimmed">{t("common.loading")}</Text>
+        ) : listDetail ? (
+          <Stack gap="md">
+            <TextInput
+              label={t("jd.title")}
+              value={listDetail.title}
+              disabled
+              readOnly
+            />
+            <TextInput
+              label={t("jd.department")}
+              value={listDetail.department}
+              disabled
+              readOnly
+            />
+            <TextInput
+              label={t("jd.location")}
+              value={listDetail.location}
+              disabled
+              readOnly
+            />
+            <NumberInput
+              label={t("jd.vacancy_count")}
+              placeholder={t("jd.vacancy_count_placeholder")}
+              value={listDetail.vacancy_count ?? ""}
+              disabled
+              readOnly
+              min={0}
+              allowDecimal={false}
+            />
+            <Group>
+              <Text size="sm" fw={500}>{t("resume.status_label")}:</Text>
+              <Badge color={listDetail.status === "open" ? "cyan" : "gray"} variant="filled" size="md">
+                {listDetail.status === "open" ? t("jd.status_open") : t("jd.status_closed")}
+              </Badge>
+            </Group>
+            <Textarea
+              label={t("jd.raw_text")}
+              value={listDetail.raw_text}
+              disabled
+              readOnly
+              minRows={8}
+              autosize
+            />
+          </Stack>
+        ) : null}
       </Modal>
     </>
   );

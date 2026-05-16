@@ -12,7 +12,7 @@ from app.config import settings
 from app.database import AsyncSessionLocal, get_session
 from app.middleware.auth import require_auth
 from app.services.search import _serialize_embedding
-from app.models.db import JDChunk, JobDescription
+from app.models.db import JDChunk, JobDescription, MatchResult
 from app.models.schemas import (
     JDCreateRequest,
     JDResponse,
@@ -105,28 +105,26 @@ async def create_jd(
 
 @router.get("", response_model=list[JDResponse])
 async def list_jds(
-    status: str = Query(default="open", pattern="^(open|closed)$"),
+    status: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     session: AsyncSession = Depends(get_session),
 ):
     """获取 JD 列表"""
     offset = (page - 1) * page_size
-    result = await session.execute(
-        select(JobDescription)
-        .where(JobDescription.status == status)
-        .order_by(JobDescription.created_at.desc())
-        .offset(offset)
-        .limit(page_size)
-    )
+    query = select(JobDescription)
+    if status is not None:
+        query = query.where(JobDescription.status == status)
+    query = query.order_by(JobDescription.created_at.desc()).offset(offset).limit(page_size)
+    result = await session.execute(query)
     jds = result.scalars().all()
 
     return [
         JDResponse(
             id=jd.id,
             title=jd.title,
-            department=jd.department,
-            location=jd.location,
+            department=jd.department or "",
+            location=jd.location or "",
             vacancy_count=jd.vacancy_count,
             status=jd.status,
             structured_data=ParsedJD(**jd.structured_data) if jd.structured_data else None,
@@ -183,8 +181,8 @@ async def get_jd(
         id=jd.id,
         title=jd.title,
         raw_text=jd.raw_text,
-        department=jd.department,
-        location=jd.location,
+        department=jd.department or "",
+        location=jd.location or "",
         vacancy_count=jd.vacancy_count,
         status=jd.status,
         structured_data=ParsedJD(**jd.structured_data) if jd.structured_data else None,
@@ -272,6 +270,27 @@ async def update_jd(
         structured_data=ParsedJD(**jd.structured_data) if jd.structured_data else None,
         created_at=jd.created_at,
     )
+
+
+@router.delete("/{jd_id}", status_code=204)
+async def delete_jd(
+    jd_id: str,
+    session: AsyncSession = Depends(get_session),
+    _: bool = Depends(require_auth),
+):
+    """删除职位描述"""
+    result = await session.execute(
+        select(JobDescription).where(JobDescription.id == jd_id)
+    )
+    jd = result.scalar_one_or_none()
+    if not jd:
+        raise HTTPException(404, "JD 不存在")
+
+    await session.execute(
+        sa_delete(MatchResult).where(MatchResult.jd_id == jd_id)
+    )
+    await session.delete(jd)
+    await session.commit()
 
 
 def _build_jd_chunks(data: ParsedJD, raw_text: str) -> list[dict]:

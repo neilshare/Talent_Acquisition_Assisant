@@ -1,0 +1,74 @@
+<h2>职位空缺查询入口放在哪里？</h2>
+<p class="subtitle">下面是 3 个轻量方案。点击你偏好的选项，也可以直接在对话里回复。</p>
+
+<div class="cards">
+  <div class="card" data-choice="header-summary-modal" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup">
+        <div class="mockup-header">职位管理</div>
+        <div class="mockup-body">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+            <div>
+              <div style="font-weight:700">职位列表</div>
+              <div style="font-size:12px;color:#6b7280">管理招聘职位及其用人标准</div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="mock-button">查询空缺</button>
+              <button class="mock-button">新建 JD</button>
+            </div>
+          </div>
+          <div class="placeholder">表格：职位名称 / 部门 / 地点 / 状态 / 空缺数</div>
+          <div style="margin-top:10px;border:1px solid #d1d5db;border-radius:6px;padding:10px;background:#fff">
+            当前开放职位 8 个，总空缺 16 个
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A. 页头按钮 + 汇总弹窗</h3>
+      <p>点击“查询空缺”后实时请求数据库，展示总空缺、已设置职位数、未设置职位数；列表也新增“空缺数”列。</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="inline-refresh-card" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup">
+        <div class="mockup-header">职位管理</div>
+        <div class="mockup-body">
+          <div style="display:flex;gap:10px;margin-bottom:14px">
+            <div style="flex:1;border:1px solid #d1d5db;border-radius:6px;padding:10px;background:#fff">
+              <div style="font-size:12px;color:#6b7280">总空缺</div>
+              <div style="font-size:24px;font-weight:800">16</div>
+            </div>
+            <button class="mock-button">刷新空缺</button>
+            <button class="mock-button">新建 JD</button>
+          </div>
+          <div class="placeholder">表格：职位名称 / 部门 / 地点 / 状态 / 空缺数</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B. 顶部常驻统计卡 + 刷新按钮</h3>
+      <p>进入页面就显示上次查询结果或自动加载统计；按钮用于刷新。信息更醒目，但页面更占空间。</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="table-only" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup">
+        <div class="mockup-header">职位管理</div>
+        <div class="mockup-body">
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:14px">
+            <button class="mock-button">查询空缺</button>
+            <button class="mock-button">新建 JD</button>
+          </div>
+          <div class="placeholder">表格：职位名称 / 部门 / 地点 / 状态 / 空缺数</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C. 只在表格增加空缺列</h3>
+      <p>按钮刷新职位列表，空缺数直接显示在每一行；不做额外汇总。最简单，但不能一眼看到总空缺。</p>
+    </div>
+  </div>
+</div>

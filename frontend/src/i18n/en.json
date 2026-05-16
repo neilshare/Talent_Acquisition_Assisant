@@ -66,7 +66,14 @@
     "supported_formats": "Supports .txt, .docx formats",
     "edit": "Edit",
     "edit_title": "Edit JD",
-    "editing": "Editing"
+    "editing": "Editing",
+    "list_all": "List All JDs",
+    "list_all_title": "All JDs",
+    "no_jds_found": "No JDs found",
+    "delete": "Delete",
+    "delete_selected": "Delete Selected",
+    "delete_confirm": "Delete {{count}} selected JDs? This cannot be undone.",
+    "delete_single_confirm": "Delete this JD? This cannot be undone."
   },
   "resume": {
     "upload": "Upload Resume",

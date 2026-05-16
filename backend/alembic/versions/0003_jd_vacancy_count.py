@@ -18,10 +18,17 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        "jds",
-        sa.Column("vacancy_count", sa.Integer(), nullable=True),
-    )
+    conn = op.get_bind()
+    result = conn.execute(
+        sa.text("PRAGMA table_info('jds')")
+    ).fetchall()
+    columns = [row[1] for row in result]
+
+    if "vacancy_count" not in columns:
+        op.add_column(
+            "jds",
+            sa.Column("vacancy_count", sa.Integer(), nullable=True),
+        )
 
 
 def downgrade() -> None:
