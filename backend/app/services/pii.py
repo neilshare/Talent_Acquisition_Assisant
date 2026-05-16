@@ -22,6 +22,26 @@ class PIIService:
     EMAIL_PATTERN = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
     PHONE_CN_PATTERN = re.compile(r"1[3-9]\d{9}")  # 中国手机号
     PHONE_US_PATTERN = re.compile(r"\+?1?\s*\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}")
+    SECTION_HEADING_KEYWORDS = {
+        "个人概述",
+        "个人简介",
+        "自我评价",
+        "工作经历",
+        "项目经历",
+        "教育背景",
+        "技能清单",
+        "专业技能",
+        "求职意向",
+        "联系方式",
+        "summary",
+        "profile",
+        "objective",
+        "experience",
+        "education",
+        "skills",
+        "certifications",
+        "contact",
+    }
 
     def detect_email(self, text: str) -> Optional[str]:
         matches = self.EMAIL_PATTERN.search(text)
@@ -45,15 +65,25 @@ class PIIService:
         if lines:
             first_line = lines[0]
             # 简单启发式：第一行较短且不含常见非姓名词汇
-            skip_keywords = ["resume", "cv", "简历", "curriculum", "vitae", "summary",
-                             "objective", "profile", "experience", "education",
-                             "工作经历", "教育背景", "个人简历", "应聘"]
-            if (len(first_line) < 40
-                    and not any(kw in first_line.lower() for kw in skip_keywords)
-                    and not self.EMAIL_PATTERN.search(first_line)
-                    and not self.PHONE_CN_PATTERN.search(first_line)):
+            if self.is_plausible_name(first_line):
                 return first_line
         return None
+
+    def is_plausible_name(self, value: Optional[str]) -> bool:
+        """Return true when a short line looks like a person name, not a resume heading."""
+        if not value:
+            return False
+        candidate = value.strip()
+        if not candidate or len(candidate) >= 40:
+            return False
+        normalized = candidate.lower()
+        if any(keyword in normalized for keyword in self.SECTION_HEADING_KEYWORDS):
+            return False
+        if "简历" in candidate or "应聘" in candidate:
+            return False
+        if self.EMAIL_PATTERN.search(candidate) or self.PHONE_CN_PATTERN.search(candidate):
+            return False
+        return True
 
     def redact_pii(self, text: str) -> tuple[str, dict]:
         """

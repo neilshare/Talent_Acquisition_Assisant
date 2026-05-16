@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Select, Stack, Card, Text, Group, Badge, Accordion, Loader, Center, Paper } from "@mantine/core";
+import { Alert, Select, Stack, Card, Text, Group, Badge, Accordion, Loader, Center, Paper } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shared/PageHeader";
 import { ScoreBadge } from "../../components/shared/ScoreBadge";
@@ -15,6 +15,7 @@ function CandidateCard({ candidate }: { candidate: CandidateMatchInfo }) {
   const decisionColor =
     candidate.decision === "qualified" ? "cyan" :
     candidate.decision === "not_qualified" ? "red" : "yellow";
+  const candidateLabel = candidate.candidate_name || `${candidate.resume_id.slice(0, 8)}...`;
 
   return (
     <Card withBorder shadow="sm" padding="lg" radius="lg">
@@ -23,9 +24,16 @@ function CandidateCard({ candidate }: { candidate: CandidateMatchInfo }) {
           <Badge size="md" radius="sm" variant="filled" color="cyan">
             #{candidate.rank}
           </Badge>
-          <Text size="md" c="dimmed" style={{ fontFamily: "monospace" }}>
-            {candidate.resume_id.slice(0, 8)}...
-          </Text>
+          <Stack gap={0}>
+            <Text size="lg" fw={700}>
+              {candidateLabel}
+            </Text>
+            {candidate.candidate_name && (
+              <Text size="xs" c="dimmed" style={{ fontFamily: "monospace" }}>
+                {candidate.resume_id.slice(0, 8)}...
+              </Text>
+            )}
+          </Stack>
         </Group>
         <Group gap="xs" justify="flex-end">
           <Badge color={decisionColor} variant="filled" size="md">
@@ -200,7 +208,7 @@ export function MatchPage() {
   const { t } = useTranslation();
   const { data: jds } = useQuery(() => listJDs("open"));
   const [selectedJdId, setSelectedJdId] = useState<string | null>(null);
-  const { execute: match, loading: matching } = useMutation(runMatch);
+  const { execute: match, loading: matching, error: matchError } = useMutation(runMatch);
   const [result, setResult] = useState<MatchResponse | null>(null);
 
   const handleMatch = async () => {
@@ -243,6 +251,12 @@ export function MatchPage() {
             </Text>
           </Stack>
         </Center>
+      )}
+
+      {matchError && !matching && (
+        <Alert color="red" variant="light" mb="lg">
+          {matchError.message}
+        </Alert>
       )}
 
       {result && !matching && (

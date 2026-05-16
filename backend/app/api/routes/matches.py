@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
@@ -11,11 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.database import get_session
 from app.middleware.auth import require_auth
-from app.models.db import JobDescription, MatchResult, Resume
+from app.models.db import JobDescription, MatchResult, Resume, ResumePII
 from app.models.schemas import CandidateMatchInfo, MatchRequest, MatchResponse
 from app.prompts.match_rank import SYSTEM_PROMPT, USER_MESSAGE_TEMPLATE
 from app.services.deepseek_client import deepseek
 from app.services.embedding import get_embedding_service
+from app.services.pii import pii_service
 from app.services.qualification import (
     apply_gate_to_score,
     decision_from_score,
@@ -25,6 +27,31 @@ from app.services.search import get_search_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+FALLBACK_SKILL_ALIASES: list[tuple[str, list[str]]] = [
+    ("ADAS", ["adas", "高级驾驶辅助"]),
+    ("规控算法", ["规控", "规划控制", "planning and control"]),
+    ("路径规划", ["路径规划", "path planning"]),
+    ("速度规划", ["速度规划", "speed planning"]),
+    ("轨迹优化", ["轨迹优化", "trajectory optimization"]),
+    ("C/C++", ["c/c++", "c++"]),
+    ("Python", ["python"]),
+    ("MPC", ["mpc"]),
+    ("PID", ["pid"]),
+    ("LQR", ["lqr"]),
+    ("ROS/ROS2", ["ros/ros2", "ros2", "ros"]),
+    ("车辆运动学", ["车辆运动学", "kinematics"]),
+    ("车辆动力学", ["车辆动力学", "dynamics"]),
+    ("嵌入式实时系统", ["嵌入式", "实时系统", "qnx", "rt-linux"]),
+    ("ISO 26262", ["iso 26262", "功能安全"]),
+    ("HIL", ["hil", "硬件在环"]),
+    ("dSPACE", ["dspace"]),
+    ("ASPICE", ["aspice"]),
+    ("AEB", ["aeb"]),
+    ("ACC", ["acc"]),
+    ("FCW", ["fcw"]),
+    ("毫米波雷达", ["毫米波雷达", "radar"]),
+]
 
 
 @router.post("", response_model=MatchResponse)
@@ -58,15 +85,17 @@ async def run_match(
 
     candidate_ids = [c["resume_id"] for c in candidates]
     resume_map: dict[str, Resume] = {}
+    candidate_name_map: dict[str, str] = {}
     if candidate_ids:
         resume_result = await session.execute(
             select(Resume).where(Resume.id.in_(candidate_ids))
         )
         resume_map = {str(r.id): r for r in resume_result.scalars()}
+        candidate_name_map = await _load_candidate_names(session, candidate_ids)
 
     candidates_for_llm = candidates[: min(len(candidates), settings.llm_rank_top_k)]
     candidates_json, gate_map = _build_candidate_payload(
-        candidates_for_llm, resume_map, jd_structured
+        candidates_for_llm, resume_map, jd_structured, jd.raw_text or jd_query_text
     )
 
     try:
@@ -121,6 +150,7 @@ async def run_match(
         benchmark_titles=[b.get("jd_title", "") for b in benchmarks],
         positive_count=len(positive_benchmarks),
         negative_count=len(negative_benchmarks),
+        candidate_names=candidate_name_map,
     )
 
 
@@ -199,7 +229,10 @@ async def get_match_result(
 
 
 def _build_candidate_payload(
-    candidates: list[dict], resume_map: dict[str, Resume], jd_structured: dict
+    candidates: list[dict],
+    resume_map: dict[str, Resume],
+    jd_structured: dict,
+    jd_text: str = "",
 ) -> tuple[list[dict], dict[str, dict]]:
     payload = []
     gate_map = {}
@@ -208,6 +241,16 @@ def _build_candidate_payload(
         resume = resume_map.get(rid)
         parsed = resume.structured_data if resume and resume.structured_data else {}
         gate_result = evaluate_must_have_gates(jd_structured, parsed)
+        fallback_analysis = _infer_fallback_skill_analysis(
+            jd_structured=jd_structured,
+            jd_text=jd_text,
+            parsed_resume=parsed,
+            candidate_text=candidate.get("chunk_text", ""),
+        )
+        gate_result["fallback_matched_skills"] = fallback_analysis["matched_skills"]
+        gate_result["fallback_missing_skills"] = fallback_analysis["missing_skills"]
+        gate_result["fallback_strengths"] = fallback_analysis["strengths"]
+        gate_result["fallback_gaps"] = fallback_analysis["gaps"]
         gate_map[rid] = gate_result
         payload.append({
             "resume_id": rid,
@@ -265,11 +308,11 @@ def _build_fallback_ranking(candidates: list[dict], gate_map: dict[str, dict]) -
             "decision_confidence": 0.3,
             "must_have_pass": must_have_pass,
             "summary": f"Retrieval match score: {c.get('score', 0):.3f}. LLM ranking unavailable.",
-            "matched_skills": [],
-            "missing_skills": [],
+            "matched_skills": gate.get("fallback_matched_skills", []),
+            "missing_skills": gate.get("fallback_missing_skills", []),
             "deal_breakers": gate.get("failed_requirements", []),
-            "strengths": [],
-            "gaps": gate.get("failed_requirements", []),
+            "strengths": gate.get("fallback_strengths", []),
+            "gaps": gate.get("fallback_gaps", gate.get("failed_requirements", [])),
             "similar_hired_patterns": [],
             "similar_rejected_patterns": [],
             "risk_flags": ["LLM ranking unavailable"],
@@ -285,6 +328,77 @@ def _fallback_score_for_rank(index: int, total: int) -> float:
     high = 85.0
     low = 55.0
     return round(high - ((high - low) * index / (total - 1)), 1)
+
+
+def _infer_fallback_skill_analysis(
+    jd_structured: dict,
+    jd_text: str,
+    parsed_resume: dict,
+    candidate_text: str,
+) -> dict[str, list]:
+    jd_parts = [jd_text or ""]
+    for key in ("required_skills", "preferred_skills"):
+        jd_parts.extend(
+            item.get("skill", "")
+            for item in jd_structured.get(key, [])
+            if isinstance(item, dict)
+        )
+    jd_blob = "\n".join(jd_parts)
+
+    resume_parts = [candidate_text or ""]
+    resume_parts.extend(
+        skill.get("name", "")
+        for skill in parsed_resume.get("skills", [])
+        if isinstance(skill, dict)
+    )
+    resume_parts.append(_summarize_work(parsed_resume))
+    resume_blob = "\n".join(resume_parts)
+
+    matched = []
+    missing = []
+    for skill, aliases in FALLBACK_SKILL_ALIASES:
+        in_jd = _contains_any_alias(jd_blob, aliases)
+        if not in_jd:
+            continue
+        if _contains_any_alias(resume_blob, aliases):
+            matched.append({
+                "skill": skill,
+                "evidence": f"JD and resume text both mention {skill}",
+                "confidence": 0.6,
+            })
+        else:
+            missing.append(skill)
+        if len(matched) >= 8 and len(missing) >= 6:
+            break
+    matched = matched[:8]
+    missing = missing[:6]
+    strengths = [f"有明确证据支持：{item['skill']}" for item in matched[:5]]
+    gaps = [f"未看到明确证据：{skill}" for skill in missing[:5]]
+    return {
+        "matched_skills": matched,
+        "missing_skills": missing,
+        "strengths": strengths,
+        "gaps": gaps,
+    }
+
+
+def _infer_fallback_matched_skills(
+    jd_structured: dict,
+    jd_text: str,
+    parsed_resume: dict,
+    candidate_text: str,
+) -> list[dict]:
+    return _infer_fallback_skill_analysis(
+        jd_structured=jd_structured,
+        jd_text=jd_text,
+        parsed_resume=parsed_resume,
+        candidate_text=candidate_text,
+    )["matched_skills"]
+
+
+def _contains_any_alias(text: str, aliases: list[str]) -> bool:
+    normalized = text.lower()
+    return any(alias.lower() in normalized for alias in aliases)
 
 
 def _validate_and_repair_ranking(
@@ -371,9 +485,18 @@ def _to_match_response(
     benchmark_titles: list[str],
     positive_count: int | None = None,
     negative_count: int | None = None,
+    candidate_names: dict[str, str] | None = None,
 ) -> MatchResponse:
+    candidate_names = candidate_names or {}
     ranked = [
-        CandidateMatchInfo(**item)
+        CandidateMatchInfo(
+            **{
+                **item,
+                "candidate_name": candidate_names.get(
+                    str(item.get("resume_id")), item.get("candidate_name", "")
+                ),
+            }
+        )
         for item in (match_result.ranked_results or [])
     ]
     benchmark_count = len(match_result.benchmark_resume_ids or [])
@@ -419,6 +542,41 @@ def _build_jd_query_text(structured: dict, raw_text: str) -> str:
         if languages:
             parts.append("Languages: " + ", ".join(languages))
     return "\n".join(parts) if parts else raw_text[:3000]
+
+
+async def _load_candidate_names(session: AsyncSession, resume_ids: list[str]) -> dict[str, str]:
+    if not resume_ids:
+        return {}
+
+    result = await session.execute(
+        select(Resume.id, Resume.original_filename, ResumePII.encrypted_name)
+        .outerjoin(ResumePII, ResumePII.resume_id == Resume.id)
+        .where(
+            Resume.id.in_(resume_ids)
+        )
+    )
+    names: dict[str, str] = {}
+    for resume_id, original_filename, encrypted_name in result.fetchall():
+        name = ""
+        try:
+            name = pii_service.decrypt(encrypted_name)
+        except Exception:
+            logger.warning("Failed to decrypt candidate name for resume %s", resume_id)
+        if name and pii_service.is_plausible_name(name):
+            names[str(resume_id)] = name
+            continue
+
+        fallback_name = _candidate_display_name_from_filename(original_filename)
+        if fallback_name:
+            names[str(resume_id)] = fallback_name
+    return names
+
+
+def _candidate_display_name_from_filename(filename: str | None) -> str:
+    if not filename:
+        return ""
+    name = Path(filename).stem.strip()
+    return name if name and name.lower() not in {"unknown", "resume", "cv"} else ""
 
 
 def _summarize_work(parsed: dict) -> str:

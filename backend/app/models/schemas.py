@@ -217,6 +217,7 @@ class CandidateMatchInfo(BaseModel):
     """单个候选人的匹配详情"""
     rank: int
     resume_id: str
+    candidate_name: str = ""
     overall_score: float  # 0-100
     decision: Literal["qualified", "borderline", "not_qualified"] = "borderline"
     decision_confidence: float = 0.0

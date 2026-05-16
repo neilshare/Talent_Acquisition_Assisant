@@ -18,8 +18,9 @@ from app.api.routes.jds import create_jd
 from app.api.routes.jds import _process_jd_ingest
 from app.api.routes.matches import run_match
 from app.api.routes.resumes import _process_resume_ingest
-from app.models.db import JDChunk, JobDescription, Resume, ResumeChunk
+from app.models.db import JDChunk, JobDescription, Resume, ResumeChunk, ResumePII
 from app.models.schemas import JDCreateRequest, MatchRequest
+from app.services.pii import pii_service
 
 
 class _FakeEmbeddingService:
@@ -117,6 +118,12 @@ class LLMTimeoutFallbackTests(unittest.IsolatedAsyncioTestCase):
             )
             session.add(jd)
             session.add(resume)
+            session.add(
+                ResumePII(
+                    resume_id=resume_id,
+                    encrypted_name=pii_service.encrypt("Alice Chen"),
+                )
+            )
             await session.commit()
 
         async with AsyncSessionLocal() as session:
@@ -137,7 +144,60 @@ class LLMTimeoutFallbackTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertLess(elapsed, 0.1)
         self.assertEqual(len(response.ranked_candidates), 1)
+        self.assertEqual(response.ranked_candidates[0].candidate_name, "Alice Chen")
         self.assertIn("LLM ranking unavailable", response.ranked_candidates[0].summary)
+
+    async def test_match_uses_filename_when_stored_name_is_resume_heading(self):
+        async def slow_chat_json(*args, **kwargs):
+            await asyncio.sleep(0.2)
+            return {"ranked_candidates": []}
+
+        suffix = uuid.uuid4().hex
+        jd_id = f"jd-{suffix}"
+        resume_id = f"resume-{suffix}"
+        async with AsyncSessionLocal() as session:
+            session.add(
+                JobDescription(
+                    id=jd_id,
+                    title="ADAS Engineer",
+                    raw_text="ADAS planning and control",
+                    structured_data={"title": "ADAS Engineer", "required_skills": []},
+                )
+            )
+            session.add(
+                Resume(
+                    id=resume_id,
+                    source_hash=resume_id,
+                    original_filename="candidate_07.txt",
+                    raw_text="个人概述\nADAS planning and control engineer",
+                    structured_data={
+                        "most_recent_title": "ADAS Engineer",
+                        "skills": [{"name": "ADAS"}],
+                        "work_experiences": [],
+                        "education": [],
+                    },
+                )
+            )
+            session.add(
+                ResumePII(
+                    resume_id=resume_id,
+                    encrypted_name=pii_service.encrypt("个人概述"),
+                )
+            )
+            await session.commit()
+
+        async with AsyncSessionLocal() as session:
+            with patch("app.api.routes.matches.deepseek.chat_json", side_effect=slow_chat_json):
+                with patch("app.api.routes.matches.get_embedding_service", return_value=_FakeEmbeddingService()):
+                    with patch("app.api.routes.matches.get_search_service", return_value=_FakeSearchService(resume_id)):
+                        with patch.object(settings, "match_rank_timeout_seconds", 0.01, create=True):
+                            response = await run_match(
+                                req=MatchRequest(jd_id=jd_id),
+                                session=session,
+                                _=True,
+                            )
+
+        self.assertEqual(response.ranked_candidates[0].candidate_name, "candidate_07")
 
     async def test_resume_background_processing_updates_chunks(self):
         suffix = uuid.uuid4().hex

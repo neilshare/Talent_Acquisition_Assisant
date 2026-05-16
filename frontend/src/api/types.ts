@@ -116,6 +116,7 @@ export interface JDVacancySummary {
 export interface CandidateMatchInfo {
   rank: number;
   resume_id: string;
+  candidate_name: string;
   overall_score: number;
   decision: "qualified" | "borderline" | "not_qualified";
   decision_confidence: number;

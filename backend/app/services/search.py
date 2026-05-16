@@ -35,6 +35,47 @@ def _build_in_params(prefix: str, items: list) -> tuple[str, dict]:
     return f"({placeholders})", params
 
 
+def _row_value(row, index: int, name: str):
+    if hasattr(row, name):
+        return getattr(row, name)
+    return row[index]
+
+
+def _collect_vector_ranks(rows) -> dict[str, tuple[int, float, str, str]]:
+    """Collect first vector hit per resume, skipping invalid sqlite-vec scores."""
+    vector_ranks: dict[str, tuple[int, float, str, str]] = {}
+    rank = 0
+    for row in rows:
+        cosine_sim = _row_value(row, 3, "cosine_sim")
+        if cosine_sim is None:
+            continue
+        rid = str(_row_value(row, 0, "resume_id"))
+        if rid not in vector_ranks:
+            rank += 1
+            vector_ranks[rid] = (
+                rank,
+                float(cosine_sim),
+                _row_value(row, 1, "chunk_type"),
+                _row_value(row, 2, "chunk_text"),
+            )
+    return vector_ranks
+
+
+def _collect_similar_jd_map(rows) -> dict[str, dict]:
+    """Collect similar JD metadata, skipping invalid sqlite-vec scores."""
+    similar_jd_map: dict[str, dict] = {}
+    for row in rows:
+        similarity = _row_value(row, 2, "similarity")
+        if similarity is None:
+            continue
+        jd_id = str(_row_value(row, 0, "jd_id"))
+        similar_jd_map[jd_id] = {
+            "jd_title": _row_value(row, 1, "jd_title"),
+            "similarity": float(similarity),
+        }
+    return similar_jd_map
+
+
 async def ensure_fts5_tables(session: AsyncSession):
     """创建 FTS5 全文搜索虚拟表及同步触发器（幂等）"""
     # resume_chunks FTS5
@@ -148,10 +189,15 @@ class SearchService:
 
         # 向量搜索
         vector_query = text("""
-            SELECT rc.resume_id, rc.chunk_type, rc.chunk_text,
-                   1.0 - vec_distance_cosine(rc.embedding, :query_vec) AS cosine_sim
-            FROM resume_chunks rc
-            WHERE rc.embedding IS NOT NULL
+            WITH scored AS (
+                SELECT rc.resume_id, rc.chunk_type, rc.chunk_text,
+                       1.0 - vec_distance_cosine(rc.embedding, :query_vec) AS cosine_sim
+                FROM resume_chunks rc
+                WHERE rc.embedding IS NOT NULL
+            )
+            SELECT resume_id, chunk_type, chunk_text, cosine_sim
+            FROM scored
+            WHERE cosine_sim IS NOT NULL
             ORDER BY cosine_sim DESC
             LIMIT :limit
         """)
@@ -177,13 +223,7 @@ class SearchService:
             )
 
         # 按 resume_id 聚合并分配排名
-        vector_ranks: dict[str, tuple[int, float, str, str]] = {}
-        rank = 0
-        for row in vector_result.fetchall():
-            rid = str(row[0])
-            if rid not in vector_ranks:
-                rank += 1
-                vector_ranks[rid] = (rank, float(row[3]), row[1], row[2])
+        vector_ranks = _collect_vector_ranks(vector_result.fetchall())
 
         bm25_ranks: dict[str, int] = {}
         if bm25_result is not None:
@@ -238,16 +278,21 @@ class SearchService:
 
         # 用窗口函数替代 DISTINCT ON
         query = text("""
-            WITH best_per_jd AS (
+            WITH scored AS (
                 SELECT jc.jd_id, j.title AS jd_title,
-                       1.0 - vec_distance_cosine(jc.embedding, :query_vec) AS similarity,
-                       ROW_NUMBER() OVER (
-                           PARTITION BY jc.jd_id
-                           ORDER BY 1.0 - vec_distance_cosine(jc.embedding, :query_vec) DESC
-                       ) AS rn
+                       1.0 - vec_distance_cosine(jc.embedding, :query_vec) AS similarity
                 FROM jd_chunks jc
                 JOIN jds j ON jc.jd_id = j.id
                 WHERE jc.embedding IS NOT NULL
+            ),
+            best_per_jd AS (
+                SELECT jd_id, jd_title, similarity,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY jd_id
+                           ORDER BY similarity DESC
+                       ) AS rn
+                FROM scored
+                WHERE similarity IS NOT NULL
             )
             SELECT jd_id, jd_title, similarity
             FROM best_per_jd
@@ -265,11 +310,11 @@ class SearchService:
             logger.info("路径② 历史标杆检索: 未找到相似历史 JD")
             return []
 
-        jd_ids = [row[0] for row in similar_jd_rows]
-        similar_jd_map = {
-            str(row[0]): {"jd_title": row[1], "similarity": float(row[2])}
-            for row in similar_jd_rows
-        }
+        similar_jd_map = _collect_similar_jd_map(similar_jd_rows)
+        if not similar_jd_map:
+            logger.info("路径② 历史标杆检索: 相似历史 JD 均无有效向量分数")
+            return []
+        jd_ids = list(similar_jd_map.keys())
 
         # 批量查询 — 用 IN 替代 ANY
         in_clause, in_params = _build_in_params("jd", jd_ids)
@@ -335,16 +380,21 @@ class SearchService:
         query_vec = _serialize_embedding(jd_embedding)
 
         similar_query = text("""
-            WITH best_per_jd AS (
+            WITH scored AS (
                 SELECT jc.jd_id, j.title AS jd_title,
-                       1.0 - vec_distance_cosine(jc.embedding, :query_vec) AS similarity,
-                       ROW_NUMBER() OVER (
-                           PARTITION BY jc.jd_id
-                           ORDER BY 1.0 - vec_distance_cosine(jc.embedding, :query_vec) DESC
-                       ) AS rn
+                       1.0 - vec_distance_cosine(jc.embedding, :query_vec) AS similarity
                 FROM jd_chunks jc
                 JOIN jds j ON jc.jd_id = j.id
                 WHERE jc.embedding IS NOT NULL
+            ),
+            best_per_jd AS (
+                SELECT jd_id, jd_title, similarity,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY jd_id
+                           ORDER BY similarity DESC
+                       ) AS rn
+                FROM scored
+                WHERE similarity IS NOT NULL
             )
             SELECT jd_id, jd_title, similarity
             FROM best_per_jd
@@ -359,11 +409,10 @@ class SearchService:
         if not similar_jd_rows:
             return []
 
-        jd_ids = [row[0] for row in similar_jd_rows]
-        similar_jd_map = {
-            str(row[0]): {"jd_title": row[1], "similarity": float(row[2])}
-            for row in similar_jd_rows
-        }
+        similar_jd_map = _collect_similar_jd_map(similar_jd_rows)
+        if not similar_jd_map:
+            return []
+        jd_ids = list(similar_jd_map.keys())
 
         in_clause_jd, params_jd = _build_in_params("jd", jd_ids)
         in_clause_out, params_out = _build_in_params("out", outcomes)
