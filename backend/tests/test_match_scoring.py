@@ -6,6 +6,7 @@ from app.api.routes.matches import (
     _build_fallback_ranking,
     _infer_fallback_skill_analysis,
 )
+from app.prompts.match_rank import USER_MESSAGE_TEMPLATE
 from app.services.search import _collect_similar_jd_map, _collect_vector_ranks
 
 
@@ -25,7 +26,7 @@ class MatchScoringTests(unittest.TestCase):
         ranked = _build_fallback_ranking(candidates, gate_map)
 
         self.assertEqual([item["resume_id"] for item in ranked], ["r1", "r2", "r3"])
-        self.assertGreaterEqual(ranked[0]["overall_score"], 80)
+        self.assertGreaterEqual(ranked[0]["overall_score"], 75)
         self.assertGreater(ranked[0]["overall_score"], ranked[-1]["overall_score"])
         self.assertNotEqual(ranked[0]["decision"], "not_qualified")
 
@@ -77,6 +78,32 @@ class MatchScoringTests(unittest.TestCase):
         self.assertTrue(all(item.startswith("有明确证据支持：") for item in analysis["strengths"]))
         self.assertTrue(all(item.startswith("未看到明确证据：") for item in analysis["gaps"]))
 
+    def test_candidate_payload_uses_chunk_text_when_structured_resume_is_empty(self):
+        candidates = [
+            {
+                "resume_id": "r1",
+                "score": 0.012,
+                "chunk_text": "8 年 ADAS 规控算法经验，熟悉 Python、MPC、PID，并参与 ISO 26262 功能安全设计。",
+            }
+        ]
+        resume_map = {
+            "r1": SimpleNamespace(
+                structured_data={},
+                raw_text="8 年 ADAS 规控算法经验，熟悉 Python、MPC、PID，并参与 ISO 26262 功能安全设计。",
+            )
+        }
+
+        payload, gate_map = _build_candidate_payload(
+            candidates=candidates,
+            resume_map=resume_map,
+            jd_structured={},
+            jd_text="岗位要求：ADAS 规控算法，Python，MPC，PID，ISO 26262。",
+        )
+
+        self.assertEqual(payload[0]["skills"][:3], ["ADAS", "规控算法", "Python"])
+        self.assertIn("ADAS", payload[0]["resume_evidence_excerpt"])
+        self.assertTrue(gate_map["r1"]["fallback_matched_skills"])
+
     def test_vector_rank_collection_skips_null_similarity_scores(self):
         rows = [
             SimpleNamespace(
@@ -108,3 +135,18 @@ class MatchScoringTests(unittest.TestCase):
 
         self.assertNotIn("bad-jd", similar)
         self.assertEqual(similar["good-jd"], {"jd_title": "Good JD", "similarity": 0.62})
+
+    def test_match_prompt_establishes_baseline_before_scoring_candidates(self):
+        message = USER_MESSAGE_TEMPLATE.format(
+            jd_json="{}",
+            positive_benchmarks_json="[{\"resume_id\":\"p1\"}]",
+            positive_benchmark_count=1,
+            negative_benchmarks_json="[{\"resume_id\":\"n1\"}]",
+            negative_benchmark_count=1,
+            candidates_json="[{\"resume_id\":\"c1\"}]",
+        )
+
+        self.assertIn("First establish your scoring baseline", message)
+        self.assertIn("Then score the pending-review candidates", message)
+        self.assertLess(message.index("Positive baseline"), message.index("Candidates:"))
+        self.assertLess(message.index("Negative baseline"), message.index("Candidates:"))

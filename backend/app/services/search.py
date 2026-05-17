@@ -175,6 +175,7 @@ class SearchService:
         jd_embedding: list[float],
         jd_text: str = "",
         top_k: int = None,
+        resume_statuses: list[str] | None = None,
     ) -> list[dict]:
         """
         路径①：候选人检索 — JD 向量 + BM25 混合搜索简历库
@@ -183,17 +184,22 @@ class SearchService:
         """
         if top_k is None:
             top_k = settings.top_k_candidates
+        if resume_statuses is None:
+            resume_statuses = ["candidate"]
 
         query_vec = _serialize_embedding(jd_embedding)
         bm25_query = _sanitize_fts5_query(jd_text[:1000]) if jd_text else ""
+        in_clause_status, status_params = _build_in_params("status", resume_statuses)
 
         # 向量搜索
-        vector_query = text("""
+        vector_query = text(f"""
             WITH scored AS (
                 SELECT rc.resume_id, rc.chunk_type, rc.chunk_text,
                        1.0 - vec_distance_cosine(rc.embedding, :query_vec) AS cosine_sim
                 FROM resume_chunks rc
+                JOIN resumes r ON r.id = rc.resume_id
                 WHERE rc.embedding IS NOT NULL
+                  AND r.status IN {in_clause_status}
             )
             SELECT resume_id, chunk_type, chunk_text, cosine_sim
             FROM scored
@@ -203,23 +209,25 @@ class SearchService:
         """)
 
         vector_result = await session.execute(
-            vector_query, {"query_vec": query_vec, "limit": top_k * 3}
+            vector_query, {"query_vec": query_vec, "limit": top_k * 3, **status_params}
         )
 
         # BM25 搜索
         bm25_result = None
         if bm25_query.strip():
-            bm25_query_sql = text("""
+            bm25_query_sql = text(f"""
                 SELECT fts.chunk_id, rc.resume_id, rc.chunk_type, rc.chunk_text,
                        bm25(resume_chunks_fts, 0) AS bm25_score
                 FROM resume_chunks_fts fts
                 JOIN resume_chunks rc ON rc.id = fts.chunk_id
+                JOIN resumes r ON r.id = rc.resume_id
                 WHERE resume_chunks_fts MATCH :jd_text
+                  AND r.status IN {in_clause_status}
                 ORDER BY bm25_score
                 LIMIT :limit
             """)
             bm25_result = await session.execute(
-                bm25_query_sql, {"jd_text": bm25_query, "limit": top_k * 3}
+                bm25_query_sql, {"jd_text": bm25_query, "limit": top_k * 3, **status_params}
             )
 
         # 按 resume_id 聚合并分配排名

@@ -1,8 +1,8 @@
 import apiClient from "./client";
-import type { MatchResponse } from "./types";
+import type { MatchResponse, MatchRunRequest } from "./types";
 
-export function runMatch(jd_id: string): Promise<MatchResponse> {
-  return apiClient.post<MatchResponse>("/match", { jd_id });
+export function runMatch(request: MatchRunRequest): Promise<MatchResponse> {
+  return apiClient.post<MatchResponse>("/match", request);
 }
 
 export function getMatch(match_id: string): Promise<MatchResponse> {

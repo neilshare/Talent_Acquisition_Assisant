@@ -63,6 +63,21 @@ export const apiClient = {
       return resp.json();
     });
   },
+  uploadMany<T>(path: string, files: File[]): Promise<T> {
+    const form = new FormData();
+    files.forEach((file) => form.append("files", file));
+    return fetch(buildUrl(path), {
+      method: "POST",
+      headers: { ...authHeaders() },
+      body: form,
+    }).then(async (resp) => {
+      if (!resp.ok) {
+        const body = await resp.text();
+        throw new Error(body || `${resp.status} ${resp.statusText}`);
+      }
+      return resp.json();
+    });
+  },
 };
 
 export default apiClient;

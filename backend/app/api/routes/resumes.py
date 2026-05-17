@@ -19,6 +19,8 @@ from app.models.db import Resume, ResumeChunk, ResumePII
 from app.models.schemas import (
     ParsedResume,
     ResumeBrief,
+    ResumeBulkUploadItem,
+    ResumeBulkUploadResponse,
     ResumeDetail,
     ResumeStatusUpdate,
     ResumeUploadResponse,
@@ -41,6 +43,75 @@ async def upload_resume(
     _: bool = Depends(require_auth),
 ):
     """上传简历文件，解析并存储"""
+    return await _store_uploaded_resume(session, background_tasks, file)
+
+
+@router.post("/bulk-upload", response_model=ResumeBulkUploadResponse)
+async def bulk_upload_resumes(
+    background_tasks: BackgroundTasks,
+    files: list[UploadFile] = File(...),
+    session: AsyncSession = Depends(get_session),
+    _: bool = Depends(require_auth),
+):
+    """批量上传简历文件，逐个处理并返回每个文件的结果。"""
+    results: list[ResumeBulkUploadItem] = []
+    for file in files:
+        filename = file.filename or "unknown"
+        try:
+            uploaded = await _store_uploaded_resume(session, background_tasks, file)
+            results.append(
+                ResumeBulkUploadItem(
+                    filename=filename,
+                    ok=True,
+                    resume_id=uploaded.resume_id,
+                )
+            )
+        except HTTPException as exc:
+            await session.rollback()
+            results.append(
+                ResumeBulkUploadItem(
+                    filename=filename,
+                    ok=False,
+                    error_message=str(exc.detail),
+                )
+            )
+        except SQLAlchemyError as exc:
+            await session.rollback()
+            logger.exception("批量上传写库失败: %s", exc)
+            results.append(
+                ResumeBulkUploadItem(
+                    filename=filename,
+                    ok=False,
+                    error_message="数据库写入失败",
+                )
+            )
+        except Exception as exc:
+            await session.rollback()
+            logger.exception("批量上传处理失败: %s", exc)
+            results.append(
+                ResumeBulkUploadItem(
+                    filename=filename,
+                    ok=False,
+                    error_message="文件处理失败",
+                )
+            )
+
+    succeeded = sum(1 for item in results if item.ok)
+    failed = len(results) - succeeded
+    return ResumeBulkUploadResponse(
+        total=len(results),
+        succeeded=succeeded,
+        failed=failed,
+        results=results,
+    )
+
+
+async def _store_uploaded_resume(
+    session: AsyncSession,
+    background_tasks: BackgroundTasks,
+    file: UploadFile,
+) -> ResumeUploadResponse:
+    """Store one uploaded resume and schedule background enrichment."""
     # 1. 验证文件类型
     filename = file.filename or "unknown"
     if not any(filename.lower().endswith(ext) for ext in (".pdf", ".docx", ".txt")):

@@ -1,8 +1,12 @@
 import apiClient from "./client";
-import type { ResumeBrief, ResumeDetail, ResumeUploadResponse } from "./types";
+import type { ResumeBrief, ResumeBulkUploadResponse, ResumeDetail, ResumeUploadResponse } from "./types";
 
 export function uploadResume(file: File): Promise<ResumeUploadResponse> {
   return apiClient.upload<ResumeUploadResponse>("/resumes/upload", file);
+}
+
+export function bulkUploadResumes(files: File[]): Promise<ResumeBulkUploadResponse> {
+  return apiClient.uploadMany<ResumeBulkUploadResponse>("/resumes/bulk-upload", files);
 }
 
 export function listResumes(status = "candidate"): Promise<ResumeBrief[]> {

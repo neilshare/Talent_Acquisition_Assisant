@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback } from "react";
 import {
+  Alert,
   Badge,
   Group,
   Modal,
@@ -22,10 +23,10 @@ import { SkillBadge } from "../../components/shared/SkillBadge";
 import { StatusBadge } from "../../components/shared/StatusBadge";
 import { GradientButton } from "../../components/shared/GradientButton";
 import { useQuery } from "../../hooks/useApi";
-import { listResumes, getResume, uploadResume, updateResumeStatus, deleteResume } from "../../api/resumes";
+import { listResumes, getResume, bulkUploadResumes, updateResumeStatus, deleteResume } from "../../api/resumes";
 import { listJDs } from "../../api/jds";
 import { createCandidateOutcome } from "../../api/outcomes";
-import type { CandidateOutcome, ResumeBrief, ResumeDetail } from "../../api/types";
+import type { CandidateOutcome, ResumeBrief, ResumeBulkUploadItem, ResumeDetail } from "../../api/types";
 
 type ResumeStatus = "candidate" | "hired" | "rejected";
 
@@ -53,39 +54,34 @@ export function ResumePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
+  const [lastUploadFailures, setLastUploadFailures] = useState<ResumeBulkUploadItem[]>([]);
 
   const handleBulkUpload = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
       const files = e.target.files;
       if (!files || files.length === 0) return;
+      const fileList = Array.from(files);
 
       setUploading(true);
-      setUploadProgress({ current: 0, total: files.length });
+      setUploadProgress({ current: 0, total: fileList.length });
+      setLastUploadFailures([]);
 
-      const tasks = Array.from(files).map(async (file) => {
-        try {
-          await uploadResume(file);
-          setUploadProgress((p) => ({ ...p, current: p.current + 1 }));
-          return { ok: true };
-        } catch {
-          setUploadProgress((p) => ({ ...p, current: p.current + 1 }));
-          return { ok: false };
-        }
-      });
-
-      const results = await Promise.allSettled(tasks);
-      const succeeded = results.filter((r) => r.status === "fulfilled" && r.value.ok).length;
-      const failed = results.length - succeeded;
-
-      notifications.show({
-        message: t("resume.upload_result", { success: succeeded, fail: failed }),
-        color: failed > 0 ? "orange" : "cyan",
-      });
-
-      setUploading(false);
-      setUploadProgress({ current: 0, total: 0 });
-      if (fileInputRef.current) fileInputRef.current.value = "";
-      refresh();
+      try {
+        const result = await bulkUploadResumes(fileList);
+        setUploadProgress({ current: result.total, total: result.total });
+        setLastUploadFailures(result.results.filter((item) => !item.ok));
+        notifications.show({
+          message: t("resume.upload_result", { success: result.succeeded, fail: result.failed }),
+          color: result.failed > 0 ? "orange" : "cyan",
+        });
+      } catch {
+        notifications.show({ message: t("common.error"), color: "red" });
+      } finally {
+        setUploading(false);
+        setUploadProgress({ current: 0, total: 0 });
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        refresh();
+      }
     },
     [refresh, t]
   );
@@ -261,6 +257,18 @@ export function ResumePage() {
             animated
           />
         </Paper>
+      )}
+
+      {lastUploadFailures.length > 0 && !uploading && (
+        <Alert color="orange" variant="light" mb="md" title={t("resume.upload_failed_details")}>
+          <Stack gap={4}>
+            {lastUploadFailures.map((item) => (
+              <Text key={`${item.filename}-${item.error_message}`} size="sm">
+                {item.filename}: {item.error_message || t("common.error")}
+              </Text>
+            ))}
+          </Stack>
+        </Alert>
       )}
 
       <SegmentedControl

@@ -1,0 +1,36 @@
+个人概述
+前端开发工程师，5 年 Web 前端开发经验。擅长 React、Vue 等前端框架，有丰富的中后台系统与移动端 H5 开发经验。注重用户体验和界面交互设计。
+
+工作经历
+字节跳动 | 高级前端开发工程师 | 2020-03 至 至今
+- 负责抖音电商后台管理系统的前端架构设计与开发
+- 基于 React + TypeScript + Ant Design 构建可复用的组件库
+- 优化页面性能，首屏加载时间从 3s 优化至 1s 以内
+- 参与前端工程化建设，搭建 CI/CD 流水线和自动化测试
+
+美团 | 前端开发工程师 | 2018-07 至 2020-02
+- 开发美团外卖商家端 PC 管理平台
+- 基于 Vue.js + Element UI 实现订单管理、数据分析等模块
+- 使用 Webpack 进行前端构建优化，减少打包体积
+
+教育背景
+华中科技大学 | 学士 | 软件工程 | 2014-09 至 2018-06
+
+技能
+JavaScript: 5年, advanced
+TypeScript: 4年, advanced
+React: 5年, advanced
+Vue.js: 3年, advanced
+CSS/HTML: 5年, advanced
+Webpack: 4年, advanced
+Node.js: 3年, intermediate
+
+证书
+无
+
+语言
+中文:母语
+英文:CET-6
+
+行业领域
+互联网, 电商

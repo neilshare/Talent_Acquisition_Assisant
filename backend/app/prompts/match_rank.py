@@ -36,14 +36,17 @@ Return valid JSON only."""
 
 USER_MESSAGE_TEMPLATE = """Evaluate and rank the following candidates.
 
+First establish your scoring baseline from the positive and negative historical samples.
+Then score the pending-review candidates against that baseline and the JD.
+
 Current JD:
 {jd_json}
 
-Similar HIRED historical examples:
+Positive baseline (Similar HIRED historical examples):
 {positive_benchmarks_json}
 Count: {positive_benchmark_count}
 
-Similar REJECTED historical examples:
+Negative baseline (Similar REJECTED historical examples):
 {negative_benchmarks_json}
 Count: {negative_benchmark_count}
 
@@ -77,6 +80,8 @@ Return this exact JSON shape:
 }}
 
 Rules:
+- First read the positive and negative baseline samples before scoring any candidate.
+- Use the baseline samples to calibrate what strong, borderline, and weak fit look like for this JD.
 - Sort by overall_score descending after applying gate constraints.
 - Every candidate must appear exactly once.
 - Use only resume/JD/historical evidence.

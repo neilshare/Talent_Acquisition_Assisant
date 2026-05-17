@@ -105,6 +105,7 @@
     "bulk_upload": "Bulk Upload",
     "upload_progress": "Uploading...",
     "upload_result": "{{success}} succeeded, {{fail}} failed",
+    "upload_failed_details": "Failed files",
     "tab_pending": "Pending",
     "tab_positive": "Hired",
     "tab_negative": "Rejected",
@@ -131,7 +132,12 @@
     "no_results": "No results yet",
     "searching": "Matching in progress...",
     "candidate_count": "{{count}} candidates matched",
-    "confidence": "Confidence"
+    "confidence": "Confidence",
+    "pending_only_hint": "Only pending resumes are evaluated. Hired and rejected resumes are used only as reference samples.",
+    "positive_samples": "Positive Samples (Hired)",
+    "negative_samples": "Negative Samples (Rejected)",
+    "positive_placeholder": "Select hired resumes",
+    "negative_placeholder": "Select rejected resumes"
   },
   "history": {
     "title": "History",

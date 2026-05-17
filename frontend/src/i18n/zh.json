@@ -105,6 +105,7 @@
     "bulk_upload": "批量上传简历",
     "upload_progress": "上传中...",
     "upload_result": "成功 {{success}} 份，失败 {{fail}} 份",
+    "upload_failed_details": "失败明细",
     "tab_pending": "待评审",
     "tab_positive": "已入职",
     "tab_negative": "已淘汰",
@@ -131,7 +132,12 @@
     "no_results": "暂无匹配结果",
     "searching": "正在匹配中...",
     "candidate_count": "共 {{count}} 位候选人",
-    "confidence": "置信度"
+    "confidence": "置信度",
+    "pending_only_hint": "当前仅评审“待评审”简历；已入职与已淘汰简历只作为参考样本输入。",
+    "positive_samples": "正样本（已入职）",
+    "negative_samples": "负样本（已淘汰）",
+    "positive_placeholder": "选择已入职简历",
+    "negative_placeholder": "选择已淘汰简历"
   },
   "history": {
     "title": "历史记录",

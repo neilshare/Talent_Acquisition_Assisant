@@ -66,6 +66,20 @@ export interface ResumeUploadResponse {
   structured_data?: ParsedResume | null;
 }
 
+export interface ResumeBulkUploadItem {
+  filename: string;
+  ok: boolean;
+  resume_id?: string | null;
+  error_message?: string | null;
+}
+
+export interface ResumeBulkUploadResponse {
+  total: number;
+  succeeded: number;
+  failed: number;
+  results: ResumeBulkUploadItem[];
+}
+
 // ── JD types ──
 
 export interface JDRequirement {
@@ -131,6 +145,13 @@ export interface CandidateMatchInfo {
   similar_rejected_patterns: string[];
   risk_flags: string[];
   benchmark_comparison: string;
+}
+
+export interface MatchRunRequest {
+  jd_id: string;
+  candidate_statuses?: "candidate"[];
+  positive_resume_ids?: string[];
+  negative_resume_ids?: string[];
 }
 
 export interface MatchResponse {

@@ -52,6 +52,20 @@ class ResumeUploadResponse(BaseModel):
     structured_data: ParsedResume | None = None
 
 
+class ResumeBulkUploadItem(BaseModel):
+    filename: str
+    ok: bool
+    resume_id: str | None = None
+    error_message: str | None = None
+
+
+class ResumeBulkUploadResponse(BaseModel):
+    total: int
+    succeeded: int
+    failed: int
+    results: list[ResumeBulkUploadItem] = Field(default_factory=list)
+
+
 class ResumeBrief(BaseModel):
     """简历列表项（脱敏）"""
     id: str
@@ -211,6 +225,9 @@ class HistoricalHireResponse(BaseModel):
 
 class MatchRequest(BaseModel):
     jd_id: str
+    candidate_statuses: list[Literal["candidate"]] = Field(default_factory=lambda: ["candidate"])
+    positive_resume_ids: list[str] = Field(default_factory=list)
+    negative_resume_ids: list[str] = Field(default_factory=list)
 
 
 class CandidateMatchInfo(BaseModel):

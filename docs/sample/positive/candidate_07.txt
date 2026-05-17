@@ -1,0 +1,41 @@
+个人概述
+自动化专业硕士，8 年 ADAS 系统开发经验，其中 4 年专注于量产级 L2+ 系统的规控算法开发与功能安全设计。主导过多个整车厂 ADAS 项目的 SOP 交付，深入理解 V 型开发流程和 ASPICE 质量体系。
+
+工作经历
+德赛西威 | 规控系统开发经理 | 2020-02 至 至今
+- 领导 12 人规控团队，为主机厂交付 L2+ 行泊一体域控制器方案
+- 主导高速领航辅助（HWP）功能的规划与控制算法开发，通过多款车型量产验证
+- 实施 ISO 26262 ASIL B(D) 功能安全开发流程，完成 HARA、FMEA、FTA 等安全分析
+- 搭建基于 dSPACE 的 HIL 测试平台，支持规控算法的硬件在环验证
+
+经纬恒润 | ADAS 算法工程师 | 2016-07 至 2020-01
+- 开发 77GHz 毫米波雷达融合控制算法，实现 FCW/AEB/ACC 等 ADAS 功能
+- 负责纵向控制算法的性能优化，解决不同天气和路面条件下的制动一致性
+- 进行多车型标定匹配，累计完成 20+ 款车型的 ADAS 功能标定
+- 编写功能安全文档（DIA、FSC、TSC），通过多家 OEM 功能安全审核
+
+教育背景
+北京理工大学 | 硕士 | 自动化 | 2014-09 至 2016-06
+北京理工大学 | 学士 | 自动化 | 2010-09 至 2014-06
+
+技能
+C/C++: 8年, advanced
+Python: 5年, intermediate
+MPC 控制: 5年, advanced
+PID 控制: 8年, expert
+ISO 26262: 5年, advanced
+ASPICE: 4年, advanced
+AEB/ACC: 6年, advanced
+HIL 测试: 5年, advanced
+CAN/车载总线: 7年, advanced
+
+证书
+ISO 26262 Functional Safety Engineer (TÜV SÜD)
+ASPICE Provisional Assessor
+
+语言
+中文:母语
+英文:流利
+
+行业领域
+ADAS, 汽车电子

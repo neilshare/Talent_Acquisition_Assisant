@@ -1,0 +1,40 @@
+个人概述
+自动化专业本科毕业，10 年以上汽车电子与智能驾驶经验。从底层嵌入式开发起步，逐步深入到车辆动力学控制与 ADAS 系统集成。在多家 Tier-1 供应商主导过量产级 AEB、ACC 项目的控制算法开发与实车标定。
+
+工作经历
+大陆集团 | 系统控制算法经理 | 2019-06 至 至今
+- 领导 8 人规控团队，负责下一代 ADAS 平台（L2+）的控制算法研发
+- 设计基于 MPC 的集成式横纵向控制器，统一管理加速、制动和转向执行器
+- 主导车辆动力学参数辨识与建模工作，建立包含轮胎、悬架、转向的整车模型库
+- 负责 AEB 紧急制动系统的控制策略开发，通过 Euro NCAP 五星评级
+
+安波福 | 嵌入式软件工程师 | 2013-04 至 2019-05
+- 开发基于 AUTOSAR 架构的底盘控制模块，负责 ESC/EPB 底层控制逻辑
+- 编写 C 语言实时控制程序，运行于 Infineon Tricore 平台
+- 参与线控制动（Brake-by-Wire）系统原型开发与整车测试
+- 负责 CAN/CANFD 总线通信协议设计与调试
+
+教育背景
+上海交通大学 | 学士 | 自动化 | 2009-09 至 2013-06
+
+技能
+C/C++: 10年, expert
+Python: 4年, intermediate
+MPC 控制: 5年, advanced
+PID 控制: 10年, expert
+车辆动力学: 10年, expert
+嵌入式系统: 10年, expert
+AUTOSAR: 7年, advanced
+CAN/CANFD: 10年, expert
+AEB: 6年, advanced
+
+证书
+AUTOSAR Certified Engineer
+ISO 26262 Functional Safety
+
+语言
+中文:母语
+英文:工作水平
+
+行业领域
+汽车电子, ADAS
