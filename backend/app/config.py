@@ -10,7 +10,11 @@ class Settings(BaseSettings):
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-v4-pro"
+    resume_extract_model: str = "deepseek-v4-flash"
+    jd_extract_model: str = "deepseek-v4-flash"
     match_rank_model: str = "deepseek-v4-flash"
+    resume_extract_max_tokens: int = 2048
+    jd_extract_max_tokens: int = 2048
     resume_extract_timeout_seconds: float = 30.0
     jd_extract_timeout_seconds: float = 20.0
     match_rank_timeout_seconds: float = 90.0

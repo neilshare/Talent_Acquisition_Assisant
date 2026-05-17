@@ -164,7 +164,10 @@
     "experience_years": "Years of Experience",
     "education_level": "Education",
     "skill_match": "Skill Match",
-    "select_both": "Select both candidates to compare"
+    "select_both": "Select both candidates to compare",
+    "parse_warning_title": "Structured parsing incomplete",
+    "parse_warning_body": "Some resumes were not structured successfully by the LLM. This page is showing fallback hints from the raw text, so fields may be incomplete.",
+    "raw_preview": "Raw Text Preview"
   },
   "settings": {
     "title": "Settings",

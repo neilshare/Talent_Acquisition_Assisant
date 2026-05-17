@@ -164,7 +164,10 @@
     "experience_years": "工作年限",
     "education_level": "学历",
     "skill_match": "技能匹配",
-    "select_both": "请选择两位候选人进行对比"
+    "select_both": "请选择两位候选人进行对比",
+    "parse_warning_title": "结构化解析未完成",
+    "parse_warning_body": "部分简历的 LLM 结构化解析未成功，本页已回退显示原始文本中的关键信息，字段可能不完整。",
+    "raw_preview": "原文摘要"
   },
   "settings": {
     "title": "系统设置",

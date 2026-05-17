@@ -215,6 +215,8 @@ async def update_jd(
                 deepseek.chat_json(
                     system_prompt=SYSTEM_PROMPT,
                     user_message=USER_MESSAGE_TEMPLATE.format(jd_text=jd.raw_text),
+                    model=settings.jd_extract_model,
+                    max_tokens=settings.jd_extract_max_tokens,
                 ),
                 timeout=settings.jd_extract_timeout_seconds,
             )
@@ -324,11 +326,21 @@ async def _process_jd_ingest(jd_id: str, raw_text: str, title: str, department: 
     """后台补全 JD 解析和 embedding。"""
     try:
         parse_start = time.perf_counter()
+        logger.info(
+            "开始 JD 结构化解析: model=%s timeout=%.1fs max_tokens=%s text_len=%d jd_id=%s",
+            settings.jd_extract_model,
+            settings.jd_extract_timeout_seconds,
+            settings.jd_extract_max_tokens,
+            len(raw_text),
+            jd_id,
+        )
         try:
             result = await asyncio.wait_for(
                 deepseek.chat_json(
                     system_prompt=SYSTEM_PROMPT,
                     user_message=USER_MESSAGE_TEMPLATE.format(jd_text=raw_text),
+                    model=settings.jd_extract_model,
+                    max_tokens=settings.jd_extract_max_tokens,
                 ),
                 timeout=settings.jd_extract_timeout_seconds,
             )

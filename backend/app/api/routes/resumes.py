@@ -323,10 +323,19 @@ def _calc_parse_confidence(data: ParsedResume) -> float:
 async def _parse_resume_with_timeout(redacted_text: str) -> tuple[ParsedResume, float]:
     """Call DeepSeek for resume parsing with a route-level timeout and safe fallback."""
     try:
+        logger.info(
+            "开始简历结构化解析: model=%s timeout=%.1fs max_tokens=%s text_len=%d",
+            settings.resume_extract_model,
+            settings.resume_extract_timeout_seconds,
+            settings.resume_extract_max_tokens,
+            len(redacted_text),
+        )
         result = await asyncio.wait_for(
             deepseek.chat_json(
                 system_prompt=SYSTEM_PROMPT,
                 user_message=USER_MESSAGE_TEMPLATE.format(resume_text=redacted_text),
+                model=settings.resume_extract_model,
+                max_tokens=settings.resume_extract_max_tokens,
             ),
             timeout=settings.resume_extract_timeout_seconds,
         )

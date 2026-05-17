@@ -21,3 +21,33 @@ class ResumeTimeoutReadinessTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(structured, ParsedResume)
         self.assertEqual(confidence, 0.0)
         self.assertEqual(structured.summary, "")
+
+    async def test_resume_parse_uses_dedicated_model_and_max_tokens(self):
+        captured = {}
+
+        async def fast_call(*args, **kwargs):
+            captured.update(kwargs)
+            return {
+                "summary": "ok",
+                "work_experiences": [],
+                "education": [],
+                "skills": [],
+                "certifications": [],
+                "languages": [],
+                "total_years_experience": 1,
+                "most_recent_title": "Research Assistant",
+                "seniority_level": "junior",
+                "industry_domains": [],
+                "location": "",
+                "willing_to_relocate": False,
+            }
+
+        with patch("app.api.routes.resumes.deepseek.chat_json", side_effect=fast_call), patch.object(
+            settings, "resume_extract_model", "deepseek-v4-flash", create=True
+        ), patch.object(
+            settings, "resume_extract_max_tokens", 2048, create=True
+        ):
+            await _parse_resume_with_timeout("candidate text")
+
+        self.assertEqual(captured["model"], "deepseek-v4-flash")
+        self.assertEqual(captured["max_tokens"], 2048)
