@@ -13,6 +13,9 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+venv/
+.venv/
+*.egg
 
 # Environment
 .env
@@ -23,6 +26,7 @@ __pycache__/
 .vscode/
 *.swp
 *.swo
+*.code-workspace
 
 # OS
 .DS_Store
@@ -31,8 +35,32 @@ Thumbs.db
 # Docker
 pgdata/
 
+# Database (SQLite)
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+data/*.db
+
+# Claude Code
+.claude/worktrees/
+.claude/projects/
+.claude/debug/
+.dev-logs/
+
+# Temporary
+$TMPDIR/
+/tmp/
+tmpagent-ta-test/
+
 # Logs
 *.log
 
 # Generated
 *.generated.*
+
+# Testing
+.coverage
+htmlcov/
+.tox/
+.hypothesis/
