@@ -256,6 +256,7 @@ Open / 打开 **http://localhost:3000**
 
 ### Resume Management / 简历管理
 - Upload PDF, DOCX, or TXT resumes / 上传 PDF/DOCX/TXT 简历
+- **Bulk upload**: select multiple files at once, processed concurrently / 批量上传：可同时选择多个文件，并发处理
 - Automatic PII redaction: name, email, phone encrypted at rest (Fernet) / 自动脱敏：姓名、邮箱、电话加密存储
 - Structured extraction via DeepSeek LLM: skills (with years/level), work history, education, certifications, languages / DeepSeek 结构化提取
 - Deduplication via SHA-256 content hash (concurrent-safe with IntegrityError handling) / SHA-256 去重（并发安全）
@@ -265,6 +266,8 @@ Open / 打开 **http://localhost:3000**
 ### JD Management / 职位管理
 - AI-powered structured parsing: required/preferred skills (importance + min years), education, salary, responsibilities, domain, languages / AI 结构化解析
 - Rich query text for retrieval: skills + responsibilities + domain + education + languages / 丰富检索文本
+- **Vacancy count**: specify number of open positions when creating a JD / 招聘人数：创建 JD 时指定招聘名额
+- **Status management**: open / closed toggle per JD / 职位状态管理：开放/关闭切换
 
 ### Talent Matching / 人才匹配
 - **Rank Fusion**: Reciprocal Rank Fusion (`α/(k+vec_rank) + β/(k+bm25_rank)`) for calibrated hybrid scoring / 排序融合：校准后的混合评分
@@ -274,6 +277,8 @@ Open / 打开 **http://localhost:3000**
 - **LLM ranking validation**: resume ID verification, score clamping 0-100, re-ranking, duplicate removal, missing candidate fallback / LLM 排序校验
 - **Token budget control**: `LLM_RANK_TOP_K` limits candidates sent to LLM (default 15) / Token 预算控制
 - **Prompt injection mitigation**: instruction hierarchy separates trusted system prompt from untrusted data / 提示注入缓解
+- **Match baseline controls**: adjustable baseline reference settings per match / 匹配基准控制：每次匹配可调整基准参考设置
+- **Fallback parse hints**: when LLM parsing fails, raw text and available fields are shown as fallback / 解析后备提示：LLM 解析失败时显示原始文本和可用字段
 
 ### Qualification Gates / 资格门控
 - **Deterministic must-have check** before LLM ranking: skills, minimum experience, language, certifications / 在 LLM 排名前执行确定性必备项检查

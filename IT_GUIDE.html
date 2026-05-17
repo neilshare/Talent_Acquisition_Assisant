@@ -130,9 +130,9 @@
   <h1>Agent_TA</h1>
   <p class="sub">运维部署指南 — IT 运维人员专用 · 安装 · 配置 · 部署 · 维护</p>
   <div class="tags">
-    <span class="tag">FastAPI</span>
+    <span class="tag">FastAPI + SQLAlchemy</span>
     <span class="tag">React + TypeScript</span>
-    <span class="tag">PostgreSQL 16 + pgvector</span>
+    <span class="tag">SQLite + sqlite-vec</span>
     <span class="tag">DeepSeek V4 Pro</span>
     <span class="tag">BGE-M3 Embeddings</span>
     <span class="tag">Docker Compose</span>
@@ -164,12 +164,17 @@
 
 <section id="overview">
 <h2>1. 系统概述</h2>
-<p>Agent_TA 是一款 AI 驱动的人力资源招聘智能助手，采用前后端分离架构。前端使用 React + TypeScript，后端基于 FastAPI (Python 3.12)，数据存储使用 PostgreSQL 16 + pgvector 向量扩展，AI 能力依赖 DeepSeek API 和本地 BGE-M3 嵌入模型。</p>
+<p>Agent_TA 是一款 AI 驱动的人力资源招聘智能助手，采用前后端分离架构。前端使用 React + TypeScript，后端基于 FastAPI (Python 3.12)，数据存储使用 SQLite + sqlite-vec 向量扩展（嵌入在 API 进程中，无需独立数据库服务），AI 能力依赖 DeepSeek API 和本地 BGE-M3 嵌入模型。</p>
 <p>整个系统可通过 Docker Compose 一键部署，也支持手动分步部署。本文档面向 <strong>IT 运维人员</strong>，涵盖安装部署、配置管理、生产环境加固、日常维护和故障排查等完整运维流程。</p>
 
 <div class="diagram-container">
   <img src="tools/diagrams/01_system_architecture.png" alt="系统架构图">
   <p class="diagram-caption">图 1: Agent_TA 系统架构总览</p>
+</div>
+
+<div class="diagram-container">
+  <img src="tools/diagrams/02_rag_pipeline.png" alt="双路 RAG 匹配管线">
+  <p class="diagram-caption">图 2: Agent_TA 双路 RAG 智能匹配流程</p>
 </div>
 </section>
 
@@ -180,7 +185,7 @@
 <table>
   <tr><th>资源</th><th>最低配置</th><th>推荐配置</th><th>说明</th></tr>
   <tr><td>CPU</td><td>4 核</td><td>8 核</td><td>BGE-M3 模型推理为 CPU 密集型</td></tr>
-  <tr><td>内存</td><td>8 GB</td><td>16 GB</td><td>BGE-M3 加载约需 2 GB，PostgreSQL 约 1 GB</td></tr>
+  <tr><td>内存</td><td>8 GB</td><td>16 GB</td><td>BGE-M3 加载约需 2 GB，SQLite 嵌入在 API 进程内无需额外内存</td></tr>
   <tr><td>磁盘</td><td>10 GB 空闲</td><td>20 GB+ SSD</td><td>BGE-M3 模型缓存 ~2 GB，Docker 镜像 ~1.5 GB</td></tr>
   <tr><td>网络</td><td>出站 HTTPS</td><td>稳定宽带</td><td>需访问 DeepSeek API 和 HuggingFace</td></tr>
 </table>
@@ -192,7 +197,6 @@
   <tr><td>Docker Compose</td><td>V2 (compose 插件)</td><td>服务编排</td></tr>
   <tr><td>Python</td><td>3.12+</td><td>手动部署后端</td></tr>
   <tr><td>Node.js</td><td>18+</td><td>手动部署前端</td></tr>
-  <tr><td>PostgreSQL</td><td>16</td><td>手动部署数据库（需 pgvector 扩展）</td></tr>
   <tr><td>DeepSeek API Key</td><td>—</td><td>从 <a href="https://platform.deepseek.com" target="_blank">platform.deepseek.com</a> 获取</td></tr>
 </table>
 
@@ -200,7 +204,7 @@
 <ul>
   <li><strong>出站 HTTPS</strong>：后端需要访问 DeepSeek API (<code>api.deepseek.com</code>)</li>
   <li><strong>HuggingFace</strong>：首次启动时从 HuggingFace 下载 BGE-M3 模型（约 2 GB）</li>
-  <li><strong>端口占用</strong>：3000（前端）、8000（后端）、5432（数据库）</li>
+  <li><strong>端口占用</strong>：3000（前端）、8000（后端）</li>
   <li>如使用代理，需配置 <code>HTTP_PROXY</code>/<code>HTTPS_PROXY</code> 环境变量</li>
 </ul>
 
@@ -211,7 +215,7 @@
 
 <section id="docker-deploy">
 <h2>3. Docker Compose 部署（推荐）</h2>
-<p>Docker Compose 是最快捷的部署方式，自动管理 PostgreSQL 和 FastAPI 后端的启动顺序与依赖关系。</p>
+<p>Docker Compose 是最快捷的部署方式，自动管理 FastAPI 后端的启动，SQLite 数据库在应用启动时自动创建。</p>
 
 <h3>3.1 部署步骤</h3>
 <div class="cmd-block">
@@ -225,7 +229,7 @@ cp backend/.env.example backend/.env<br><br>
 <span class="comment"># 3. 编辑 backend/.env, 设置 DeepSeek API Key（必填）</span><br>
 <span class="comment"># 其他参数使用默认值即可启动</span><br><br>
 
-<span class="comment"># 4. 启动所有服务（PostgreSQL + API）</span><br>
+<span class="comment"># 4. 启动 API 服务（SQLite 自动创建）</span><br>
 docker compose up -d<br><br>
 
 <span class="comment"># 5. 执行数据库迁移（创建表、索引、约束）</span><br>
@@ -244,9 +248,6 @@ curl http://localhost:8000/api/health/ready<br>
 
 <span class="comment"># 查看服务日志</span><br>
 docker compose logs -f api<br><br>
-
-<span class="comment"># 查看数据库日志</span><br>
-docker compose logs -f db
 </div>
 
 <div class="alert alert-warning">
@@ -254,7 +255,7 @@ docker compose logs -f db
 </div>
 
 <div class="alert alert-info">
-  <strong>提示：</strong>Docker Compose 配置了 db 服务的健康检查（pg_isready），api 服务会等待数据库就绪后才启动。无需手动处理启动顺序。
+  <strong>提示：</strong>SQLite 无独立数据库服务，无需等待启动顺序。
 </div>
 
 <h3>3.3 启动前端（开发模式）</h3>
@@ -272,34 +273,21 @@ npm run dev
 
 <h3>3.4 Docker Compose 服务说明</h3>
 <table>
-  <tr><th>服务名</th><th>镜像</th><th>端口</th><th>依赖</th></tr>
-  <tr><td>db</td><td>pgvector/pgvector:pg16</td><td>5432</td><td>—</td></tr>
-  <tr><td>api</td><td>本地构建 (backend/Dockerfile)</td><td>8000</td><td>db (health check)</td></tr>
+  <tr><th>服务名</th><th>镜像</th><th>端口</th><th>说明</th></tr>
+  <tr><td>api</td><td>本地构建 (backend/Dockerfile)</td><td>8000</td><td>FastAPI + SQLite，无需独立数据库服务</td></tr>
 </table>
 
-<p>数据持久化：PostgreSQL 数据存储在 Docker 卷 <code>pgdata</code> 中，重启容器数据不丢失。</p>
+<p>数据持久化：SQLite 数据库文件存储在 <code>./backend/data/</code> 目录中（通过 Docker 卷挂载 <code>./data:/app/data</code>），重启容器数据不丢失。</p>
 </section>
 
 <section id="manual-deploy">
 <h2>4. 手动部署</h2>
 <p>当无法使用 Docker 或在开发环境中，可以手动部署各个组件。</p>
 
-<h3>4.1 PostgreSQL 数据库</h3>
-<div class="cmd-block">
-<span class="comment"># 确保 PostgreSQL 16 已安装并运行</span><br><br>
-
-<span class="comment"># 创建数据库</span><br>
-psql -U postgres -c "CREATE DATABASE agent_ta;"<br><br>
-
-<span class="comment"># 启用必要扩展（必需）</span><br>
-psql -U postgres -d agent_ta -c "CREATE EXTENSION IF NOT EXISTS vector;"<br>
-psql -U postgres -d agent_ta -c "CREATE EXTENSION IF NOT EXISTS pg_trgm;"
-</div>
-
-<h3>4.2 后端（FastAPI）</h3>
+<h3>4.1 后端（FastAPI）</h3>
 <div class="cmd-block">
 <span class="comment"># 配置环境变量</span><br>
-<span class="comment"># 编辑 backend/.env，设置 DATABASE_URL 和 DEEPSEEK_API_KEY</span><br><br>
+<span class="comment"># 编辑 backend/.env，设置 DEEPSEEK_API_KEY（DATABASE_URL 使用 SQLite 默认值即可）</span><br><br>
 
 <span class="comment"># 创建 Python 虚拟环境并安装依赖</span><br>
 cd backend<br>
@@ -318,7 +306,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload<br><br>
 <span class="comment"># uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4</span>
 </div>
 
-<h3>4.3 前端</h3>
+<h3>4.2 前端</h3>
 <div class="cmd-block">
 <span class="comment"># 安装依赖</span><br>
 cd frontend<br>
@@ -343,13 +331,17 @@ npm run preview
 <h2>5. 配置参考</h2>
 <p>所有后端配置在 <code>backend/app/config.py</code> 中定义，可通过环境变量或 <code>backend/.env</code> 文件覆盖。</p>
 
+<div class="diagram-container">
+  <img src="tools/diagrams/04_api_endpoints.png" alt="API 端点图">
+  <p class="diagram-caption">图 3: Agent_TA API 端点总览</p>
+</div>
 <h3>5.1 核心环境变量</h3>
 <table>
   <tr><th>变量名</th><th>必填</th><th>默认值</th><th>说明</th></tr>
   <tr><td><code>DEEPSEEK_API_KEY</code></td><td><span class="badge badge-red">是</span></td><td>—</td><td>DeepSeek API 密钥</td></tr>
   <tr><td><code>DEEPSEEK_BASE_URL</code></td><td>否</td><td><code>https://api.deepseek.com</code></td><td>API 端点地址</td></tr>
   <tr><td><code>DEEPSEEK_MODEL</code></td><td>否</td><td><code>deepseek-chat</code></td><td>模型名称</td></tr>
-  <tr><td><code>DATABASE_URL</code></td><td>否</td><td><code>postgresql+asyncpg://agent_ta:agent_ta_dev@localhost:5432/agent_ta</code></td><td>数据库异步连接串</td></tr>
+  <tr><td><code>DATABASE_URL</code></td><td>否</td><td><code>sqlite+aiosqlite:///data/agent_ta.db</code></td><td>SQLite 数据库连接串（自动创建在 data/ 目录）</td></tr>
   <tr><td><code>AUTH_API_KEY</code></td><td>否</td><td>空（跳过认证）</td><td>API Bearer token 认证密钥</td></tr>
   <tr><td><code>CORS_ORIGINS</code></td><td>否</td><td><code>http://localhost:3000</code></td><td>允许的 CORS 来源（逗号分隔）</td></tr>
   <tr><td><code>EMBEDDING_MODEL_NAME</code></td><td>否</td><td><code>BAAI/bge-m3</code></td><td>Sentence-Transformers 嵌入模型</td></tr>
@@ -365,13 +357,13 @@ npm run preview
 <p>使用 Docker Compose 部署时，<code>docker-compose.yml</code> 中的环境变量配置：</p>
 <table>
   <tr><th>服务</th><th>环境变量</th><th>说明</th></tr>
-  <tr><td>api</td><td><code>DATABASE_URL</code></td><td>Docker 网络中使用 <code>db</code> 主机名连接数据库</td></tr>
+  <tr><td>api</td><td><code>DATABASE_URL</code></td><td>SQLite 文件存储在容器 <code>/app/data/</code>，通过卷映射持久化</td></tr>
   <tr><td>api</td><td><code>DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY}</code></td><td>从宿主机环境变量注入</td></tr>
   <tr><td>api</td><td><code>DEEPSEEK_BASE_URL=${DEEPSEEK_BASE_URL:-https://api.deepseek.com}</code></td><td>可覆盖，默认使用官方 API</td></tr>
 </table>
 
 <div class="alert alert-warning">
-  <strong>重要：</strong>Docker Compose 部署时，<code>backend/.env</code> 文件不会被 Docker 容器自动读取。需要设置宿主机环境变量，或直接在 <code>docker-compose.yml</code> 的 <code>environment</code> 块中指定。
+  <strong>重要：</strong>Docker Compose 部署时，<code>backend/.env</code> 文件不会被 Docker 容器自动读取。建议直接在 <code>docker-compose.yml</code> 的 <code>environment</code> 块中指定需要的变量，或通过宿主机的环境变量注入。
 </div>
 
 <h3>5.3 端口说明</h3>
@@ -379,7 +371,6 @@ npm run preview
   <tr><th>服务</th><th>端口</th><th>配置位置</th></tr>
   <tr><td>前端开发服务器</td><td>3000</td><td><code>frontend/vite.config.ts</code></td></tr>
   <tr><td>后端 API</td><td>8000</td><td><code>docker-compose.yml</code> / uvicorn 命令行</td></tr>
-  <tr><td>PostgreSQL</td><td>5432</td><td><code>docker-compose.yml</code></td></tr>
 </table>
 </section>
 
@@ -394,7 +385,7 @@ npm run preview
   <tr><td>API 认证</td><td>AUTH_API_KEY 留空</td><td>设置强密码作为 AUTH_API_KEY，启用 Bearer token 认证</td></tr>
   <tr><td>CORS 配置</td><td>全开放（Credentials: true）</td><td>设置具体的域名白名单</td></tr>
   <tr><td>热重载</td><td>--reload 启用</td><td>移除 --reload 参数</td></tr>
-  <tr><td>数据库凭据</td><td>默认弱密码</td><td>更换为强密码</td></tr>
+  <tr><td>SQLite 文件权限</td><td>默认 <code>./data/</code> 目录</td><td>生产环境限制文件访问权限为 <code>600</code></td></tr>
 </table>
 
 <h3>6.2 生成 PII 加密密钥</h3>
@@ -456,8 +447,7 @@ server {<br>
 <div class="cmd-block">
 <span class="comment"># 查看 API 服务日志（实时跟踪）</span><br>
 docker compose logs -f api<br><br>
-<span class="comment"># 查看数据库日志</span><br>
-docker compose logs -f db<br><br>
+<br><br>
 <span class="comment"># 查看最近 100 行日志</span><br>
 docker compose logs --tail=100 api<br><br>
 <span class="comment"># 搜索特定关键词的日志</span><br>
@@ -528,18 +518,7 @@ curl http://localhost:8000/api/health/ready<br>
   <tr><td><code>/api/health/ready</code></td><td>服务就绪检测（Readiness）</td><td>每 60 秒</td></tr>
 </table>
 
-<h3>8.2 Docker 健康检查</h3>
-<p>数据库服务已配置内置健康检查：</p>
-<div class="cmd-block">
-<span class="comment"># docker-compose.yml 中 db 服务的健康检查配置</span><br>
-healthcheck:<br>
-&nbsp;&nbsp;test: ["CMD-SHELL", "pg_isready -U agent_ta"]<br>
-&nbsp;&nbsp;interval: 5s<br>
-&nbsp;&nbsp;timeout: 5s<br>
-&nbsp;&nbsp;retries: 5
-</div>
-
-<h3>8.3 监控脚本示例</h3>
+<h3>8.2 监控脚本示例</h3>
 <div class="cmd-block">
 <span class="comment"># 简单存活检查脚本 (check_health.sh)</span><br>
 #!/bin/bash<br>
@@ -551,12 +530,12 @@ if [ "$response" != "200" ]; then<br>
 fi
 </div>
 
-<h3>8.4 建议的监控指标</h3>
+<h3>8.3 建议的监控指标</h3>
 <ul>
   <li><strong>API 响应状态</strong>：<code>/api/health</code> 返回非 200 时触发告警</li>
   <li><strong>DeepSeek API 可用性</strong>：定期创建测试 JD 验证 LLM 解析是否正常</li>
-  <li><strong>磁盘空间</strong>：pgvector 数据库随时间增长，监控磁盘使用率</li>
-  <li><strong>PostgreSQL 连接数</strong>：连接数打满时影响系统可用性</li>
+  <li><strong>磁盘空间</strong>：SQLite 数据库随时间增长，监控 <code>data/agent_ta.db</code> 文件大小</li>
+  <li><strong>SQLite WAL 模式</strong>：检查 WAL 文件状态，异常增长时执行 checkpoint</li>
   <li><strong>API Key 有效期</strong>：DeepSeek API Key 到期前预警</li>
   <li><strong>BGE-M3 模型加载状态</strong>：<code>/api/health/ready</code> 中的 <code>embedding_loaded</code> 字段</li>
 </ul>
@@ -564,36 +543,46 @@ fi
 
 <section id="backup-restore">
 <h2>9. 备份与恢复</h2>
+<p>由于使用 SQLite 数据库，备份非常简单——只需复制数据库文件即可。无需复杂工具。</p>
 
 <h3>9.1 数据库备份</h3>
-<p>由于使用 pgvector 扩展，备份需注意保留向量索引定义：</p>
+<p>SQLite 数据库为单一文件，直接复制文件即可完成备份：</p>
 
 <div class="cmd-block">
 <span class="comment"># Docker Compose 环境备份</span><br>
-docker compose exec db pg_dump -U agent_ta \<br>
-&nbsp;&nbsp;--no-owner --no-privileges \<br>
-&nbsp;&nbsp;--format=custom \<br>
-&nbsp;&nbsp;--file=/tmp/agent_ta_backup.dump agent_ta<br><br>
-<span class="comment"># 从容器中复制备份文件</span><br>
-docker compose cp db:/tmp/agent_ta_backup.dump ./backups/<br><br>
+<span class="comment"># 建议先执行 WAL checkpoint 确保数据完整</span><br>
+docker compose exec api sqlite3 /app/data/agent_ta.db "PRAGMA wal_checkpoint;"<br><br>
+
+<span class="comment"># 复制数据库文件</span><br>
+docker compose exec api cp /app/data/agent_ta.db /app/data/agent_ta_backup.db<br><br>
+
+<span class="comment"># 将备份文件复制到宿主机</span><br>
+docker compose cp api:/app/data/agent_ta_backup.db ./backups/agent_ta_$(date +%Y%m%d).db<br><br>
+
+<span class="comment"># 手动部署环境备份</span><br>
+cp backend/data/agent_ta.db backend/data/agent_ta_$(date +%Y%m%d).db<br><br>
+
 <span class="comment"># 备份策略建议</span><br>
 <span class="comment"># - 每日全量备份：保留最近 7 天</span><br>
 <span class="comment"># - 每周全量备份：保留最近 4 周</span><br>
 <span class="comment"># - 每月归档：保留最近 12 个月</span>
 </div>
 
-<div class="alert alert-warning">
-  <strong>注意：</strong>pg_dump 默认会导出 HNSW 索引定义，恢复时自动重建。向量数据本身也被完整导出。确保恢复环境的 PostgreSQL 已安装 pgvector 扩展。
-</div>
-
 <h3>9.2 数据库恢复</h3>
 <div class="cmd-block">
 <span class="comment"># 将备份文件复制到容器</span><br>
-docker compose cp ./backups/agent_ta_backup.dump db:/tmp/<br><br>
-<span class="comment"># 恢复数据库（需确保目标数据库已创建且扩展已启用）</span><br>
-docker compose exec db pg_restore -U agent_ta \<br>
-&nbsp;&nbsp;--clean --no-owner --no-privileges \<br>
-&nbsp;&nbsp;--dbname=agent_ta /tmp/agent_ta_backup.dump
+docker compose cp ./backups/agent_ta_20250101.db api:/app/data/agent_ta.db<br><br>
+
+<span class="comment"># 重启 API 服务使新数据库生效</span><br>
+docker compose restart api<br><br>
+
+<span class="comment"># 手动部署环境恢复</span><br>
+cp backend/data/agent_ta_20250101.db backend/data/agent_ta.db
+</div>
+
+<div class="alert alert-warning">
+  <strong>重要：</strong>恢复操作会覆盖当前数据库文件。建议在恢复前备份现有文件。<br>
+  SQLite 的单一文件特性使得备份恢复比 PostgreSQL 简单得多——无需 pg_dump/pg_restore，无需关心扩展兼容性。
 </div>
 
 <h3>9.3 模型缓存备份</h3>
@@ -615,7 +604,7 @@ tar -xzf bge_m3_cache.tar.gz -C ~/
     <td>容器启动后立即退出</td>
     <td>端口冲突、数据库连接失败、环境变量缺失</td>
     <td>
-      检查端口占用：<code>netstat -tlnp \| grep -E '5432\|8000'</code><br>
+      检查端口占用：<code>netstat -tlnp | grep -E '8000'</code><br>
       检查 Docker 日志：<code>docker compose logs api</code><br>
       确认 <code>DEEPSEEK_API_KEY</code> 已设置
     </td>
@@ -638,8 +627,8 @@ tar -xzf bge_m3_cache.tar.gz -C ~/
     </td>
   </tr>
   <tr>
-    <td>PostgreSQL 连接被拒绝</td>
-    <td>数据库未启动、认证失败、网络不通</td>
+    <td>SQLite 数据库错误（文件锁定/权限不足）</td>
+    <td>磁盘空间不足、文件权限错误、并发写入冲突</td>
     <td>
       检查数据库状态：<code>docker compose ps db</code><br>
       检查连接字符串中的用户名/密码<br>
@@ -721,16 +710,16 @@ tar -xzf bge_m3_cache.tar.gz -C ~/
 
 <h3>11.3 网络安全</h3>
 <ul>
-  <li>Docker Compose 默认创建隔离网络，数据库不暴露到公网</li>
+  <li>Docker Compose 默认创建隔离网络，SQLite 文件仅容器内可访问</li>
   <li>生产环境建议使用反向代理（Nginx/Caddy）处理 TLS 终止</li>
-  <li>PostgreSQL 端口（5432）不应直接暴露到外网</li>
+  <li>SQLite 数据库文件（<code>data/agent_ta.db</code>）应限制文件系统访问权限</li>
 </ul>
 
 <h3>11.4 运维安全</h3>
 <ul>
   <li>定期执行依赖安全审计：<code>pip audit</code>（Python）、<code>npm audit</code>（Node）</li>
   <li>Docker 镜像安全扫描：<code>docker scout</code></li>
-  <li>数据库凭据定期轮换</li>
+  <li>定期备份 SQLite 数据库文件</li>
   <li>监控认证失败日志，及时发现暴力破解尝试</li>
   <li><strong>切勿将 <code>.env</code> 文件提交到 Git 仓库</strong></li>
 </ul>
@@ -744,7 +733,6 @@ tar -xzf bge_m3_cache.tar.gz -C ~/
   <tr><th>端口</th><th>服务</th><th>配置文件</th></tr>
   <tr><td>3000</td><td>前端开发服务器 (Vite)</td><td><code>frontend/vite.config.ts</code></td></tr>
   <tr><td>8000</td><td>后端 API (Uvicorn)</td><td><code>docker-compose.yml</code></td></tr>
-  <tr><td>5432</td><td>PostgreSQL</td><td><code>docker-compose.yml</code></td></tr>
 </table>
 
 <h3>12.2 重要文件路径</h3>
@@ -756,8 +744,7 @@ tar -xzf bge_m3_cache.tar.gz -C ~/
   <tr><td><code>backend/app/config.py</code></td><td>所有可配置参数定义</td></tr>
   <tr><td><code>backend/app/database.py</code></td><td>数据库引擎和会话配置</td></tr>
   <tr><td><code>backend/alembic/</code></td><td>数据库迁移脚本</td></tr>
-  <tr><td><code>backend/db/init.sql</code></td><td>PostgreSQL 扩展初始化 SQL</td></tr>
-  <tr><td><code>backend/Dockerfile</code></td><td>API 服务 Docker 镜像构建</td></tr>
+    <tr><td><code>backend/Dockerfile</code></td><td>API 服务 Docker 镜像构建</td></tr>
   <tr><td><code>frontend/vite.config.ts</code></td><td>Vite 配置（端口、代理规则）</td></tr>
   <tr><td><code>frontend/package.json</code></td><td>前端依赖和脚本</td></tr>
 </table>
@@ -775,10 +762,12 @@ tar -xzf bge_m3_cache.tar.gz -C ~/
   <tr><td><code>docker system df</code></td><td>查看 Docker 磁盘使用情况</td></tr>
 </table>
 
+</section>
+
 <hr>
 
 <p style="text-align:center;color:#999;font-size:13px;margin:40px 0 20px">
-  Agent_TA — 运维部署指南 · 版本 0.1.0<br>
+  Agent_TA — 运维部署指南 · 版本 0.4<br>
   本文档面向 IT 运维人员，基于项目源代码和配置文件生成
 </p>
 

@@ -1,4 +1,4 @@
-# Agent_TA — Codex 项目指南
+# Agent_TA — AI 项目指南
 
 ## 项目概述
 
@@ -19,7 +19,9 @@ Agent_TA 是一个 AI 驱动的 HR 人才招聘助手，支持简历上传、职
 
 ```
 Agent_TA/
-├── .Codex/                # Codex 配置文件
+├── .claude/                # Claude Code 配置文件
+├── .superpowers/           # Superpowers IDE 配置
+├── .dev-logs/              # 开发日志
 ├── backend/
 │   ├── app/
 │   │   ├── main.py              # FastAPI 入口 + lifespan + health
@@ -44,7 +46,7 @@ Agent_TA/
 │   ├── vite.config.ts
 │   └── package.json
 ├── docs/                        # REVIEW_REPORT.md, TEST_REPORT.md
-├── tools/                       # 图表生成脚本
+├── tools/                       # 图表生成脚本 + diagrams/
 ├── Makefile                     # 开发快捷命令
 ├── AGENTS.md                    # 本文件 — AI 行为指南
 ├── rules.md                     # 编码规范
@@ -119,3 +121,12 @@ make lint         # Ruff + tsc
 4. **资格门控**: LLM 排序前确定性必备项检查, score_cap=69
 5. **嵌入降级**: 模型加载失败时仅 LLM 解析
 6. **中英文双语**: i18next, 默认中文
+
+## 新增功能 (v0.4)
+
+- **批量上传简历**: 同时选择多个文件，并发处理
+- **JD 招聘人数**: 创建职位时指定招聘名额
+- **候选人决策记录**: HIRED/REJECTED/SHORTLISTED/INTERVIEWED/WITHDRAWN
+- **正面 + 负面标杆**: 已录用和已淘汰的候选人均参与匹配参考
+- **匹配基准控制**: 可调整的基准参考设置
+- **解析后备提示**: LLM 解析失败时回退显示原始文本

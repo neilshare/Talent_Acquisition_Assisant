@@ -282,8 +282,8 @@ def draw_cover(pdf):
     pdf.set_font("CJK", "", 11)
     pdf.set_text_color(*pdf.colors["secondary"])
     meta_lines = [
-        f"版本：0.1.0",
-        f"后端：Python 3.12 + FastAPI + PostgreSQL (pgvector)",
+        f"版本：0.4",
+        f"后端：Python 3.12 + FastAPI + SQLite (sqlite-vec)",
         f"前端：React 18 + TypeScript + Mantine UI",
         f"AI 引擎：DeepSeek V4 Pro + BGE-M3 向量模型",
         "",

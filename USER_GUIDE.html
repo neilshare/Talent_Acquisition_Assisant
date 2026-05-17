@@ -195,6 +195,11 @@
 <h2>1. Agent_TA 能做什么？</h2>
 <p>Agent_TA 是一款 <strong>AI 驱动的智能人才招聘助手</strong>，专门为 HR 和招聘人员设计。它能帮助您从海量简历中快速找到最合适的候选人，让招聘工作更高效、更精准。</p>
 
+<div class="diagram-container">
+      <img src="tools/diagrams/01_system_architecture.png" alt="系统架构图">
+      <p class="diagram-caption">图 1: Agent_TA 系统架构总览</p>
+    </div>
+
 <div class="card-grid">
   <div class="card">
     <span class="card-icon">📄</span>
@@ -285,7 +290,7 @@
 <div class="workflow-card">
   <ol>
     <li>点击右上角 <strong>"新建 JD"</strong> 按钮，弹出创建表单</li>
-    <li>填写 <strong>职位名称</strong>（必填）、所属<strong>部门</strong>、<strong>工作地点</strong></li>
+    <li>填写 <strong>职位名称</strong>（必填）、所属<strong>部门</strong>、<strong>工作地点</strong>、<strong>招聘人数</strong></li>
     <li>将完整的职位描述原文粘贴到文本框中（支持中英文）</li>
     <li>点击 <strong>"保存"</strong> 按钮，系统会自动调用 AI 提取职位要求</li>
   </ol>
@@ -472,7 +477,7 @@
     <p>三步结果合并后，由 DeepSeek AI 进行综合评分和详细分析，生成最终的匹配结果。</p>
     <div class="diagram-container">
       <img src="tools/diagrams/02_rag_pipeline.png" alt="双路 RAG 匹配管线">
-      <p class="diagram-caption">图 1: Agent_TA 双路 RAG 智能匹配流程</p>
+      <p class="diagram-caption">图 2: Agent_TA 双路 RAG 智能匹配流程</p>
     </div>
   </div>
 </details>
@@ -649,7 +654,7 @@
 
   <div class="card">
     <h4>Q: 已录用和已淘汰的记录有什么用？</h4>
-    <p>通常情况下，匹配过程需要 <strong>10-30 秒</strong>。时间长短取决于简历数量、JD 文本长度和系统负载。如果数据库中有大量简历，可能需要稍长时间。</p>
+    <p>记录已录用（HIRED）和已淘汰（REJECTED）的决策为系统建立了<strong>正反面标杆</strong>。未来匹配类似职位时，AI 会参考成功入职者的画像来寻找相似背景的候选人（正面标杆），同时避免推荐与已淘汰者背景相似的候选人（负面标杆）。这就是系统"越用越聪明"的原因——您的每一次决策都在帮助 AI 学习。</p>
   </div>
 </div>
 </section>
@@ -689,10 +694,12 @@
   <li><strong>功能建议</strong>：欢迎向开发团队反馈</li>
 </ul>
 
+</section>
+
 <hr>
 
 <p style="text-align:center;color:#999;font-size:13px;margin:40px 0 20px">
-  Agent_TA — AI 驱动的智能人才招聘助手 · HR 用户使用手册 · 版本 0.1.0<br>
+  Agent_TA — AI 驱动的智能人才招聘助手 · HR 用户使用手册 · 版本 0.4<br>
   本文档面向 HR 用户，详细说明系统的各项功能和使用方法
 </p>
 

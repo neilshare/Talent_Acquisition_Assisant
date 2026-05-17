@@ -5,12 +5,15 @@
 - **数据库**: SQLite (2026-05 从 PostgreSQL 迁入)
 - **嵌入模型**: BGE-M3, 支持优雅降级
 - **文档**: README, REVIEW_REPORT.md, TEST_REPORT.md (已反映 SQLite 切换)
+- **新增功能**: 批量上传、JD 招聘人数、候选人决策记录、正负面标杆、匹配基准控制
 
 ## 已知问题 / 待办
 - 嵌入模型首次加载较慢 (~2.2GB), 建议 Docker 构建时预加载
 - sqlite-vec 需手动加载扩展, 确保连接字符串正确
 - 生产环境更换默认 PII_ENCRYPTION_KEY
 - 无访客模式
+- LLM_RANK_TOP_K 默认值不一致 (config.py:5 vs .env.example:15)
+- JD_EXTRACT_TIMEOUT_SECONDS 默认值差异 (config.py:20 vs .env.example:6)
 
 ## 关键技术细节
 
@@ -38,6 +41,11 @@
 - 开发留空跳过认证
 - `Authorization: Bearer <key>`
 
+### 新增后端路由
+- `POST /api/candidate-outcomes/` — 创建候选人决策
+- `PATCH /api/candidate-outcomes/{id}` — 更新决策
+- `DELETE /api/candidate-outcomes/{id}` — 删除决策
+
 ## 端口
 
 | 服务 | 端口 | 备注 |
@@ -58,6 +66,7 @@
 | `backend/app/services/deepseek_client.py` | DeepSeek API + retry |
 | `backend/app/models/db.py` | 7 个 ORM 模型 |
 | `backend/app/middleware/auth.py` | Bearer token 认证 |
+| `backend/app/api/routes/outcomes.py` | 候选人决策路由 |
 | `frontend/src/api/types.ts` | TypeScript 类型定义 |
 | `frontend/src/i18n/zh.json` | 中文翻译 |
 | `frontend/src/i18n/en.json` | 英文翻译 |

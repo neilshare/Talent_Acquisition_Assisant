@@ -41,7 +41,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Agent_TA - HR 人才招聘智能助手",
-    version="0.1",
+    version="0.4",
     lifespan=lifespan,
 )
 
