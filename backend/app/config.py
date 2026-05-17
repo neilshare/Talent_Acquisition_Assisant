@@ -10,9 +10,11 @@ class Settings(BaseSettings):
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-v4-pro"
+    match_rank_model: str = "deepseek-v4-flash"
     resume_extract_timeout_seconds: float = 30.0
-    jd_extract_timeout_seconds: float = 6.0
+    jd_extract_timeout_seconds: float = 20.0
     match_rank_timeout_seconds: float = 90.0
+    match_rank_max_tokens: int = 8192
 
     # API 认证（留空表示允许所有请求，仅用于开发环境）
     allow_unauthenticated_dev: bool = True
@@ -30,7 +32,7 @@ class Settings(BaseSettings):
     # 检索参数
     top_k_candidates: int = 50
     top_k_benchmarks: int = 5
-    llm_rank_top_k: int = 15  # 发给 LLM 排名的候选人数量（≤ retrieval top_k）
+    llm_rank_top_k: int = 5  # 发给 LLM 排名的候选人数量（≤ retrieval top_k）
     hybrid_alpha: float = 0.7  # 向量权重 (1-alpha = BM25 权重)
 
     # PII 加密密钥（生产环境应从 KMS 获取）

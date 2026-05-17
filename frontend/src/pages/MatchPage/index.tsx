@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Select, Stack, Card, Text, Group, Badge, Accordion, Loader, Center, Paper } from "@mantine/core";
+import { Alert, Select, Stack, Card, Text, Group, Badge, Accordion, Loader, Center, Paper, MultiSelect } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shared/PageHeader";
 import { ScoreBadge } from "../../components/shared/ScoreBadge";
@@ -7,8 +7,9 @@ import { EmptyState } from "../../components/shared/EmptyState";
 import { GradientButton } from "../../components/shared/GradientButton";
 import { useQuery, useMutation } from "../../hooks/useApi";
 import { listJDs } from "../../api/jds";
+import { listResumes } from "../../api/resumes";
 import { runMatch } from "../../api/matches";
-import type { JDResponse, MatchResponse, CandidateMatchInfo } from "../../api/types";
+import type { JDResponse, MatchResponse, CandidateMatchInfo, ResumeBrief } from "../../api/types";
 
 function CandidateCard({ candidate }: { candidate: CandidateMatchInfo }) {
   const { t } = useTranslation();
@@ -43,11 +44,19 @@ function CandidateCard({ candidate }: { candidate: CandidateMatchInfo }) {
             Must-have {candidate.must_have_pass ? "pass" : "fail"}
           </Badge>
           <ScoreBadge score={candidate.overall_score} size="lg" />
+          {candidate.risk_flags?.includes("LLM ranking unavailable") && (
+            <Badge color="orange" variant="filled" size="sm">AI Unavailable</Badge>
+          )}
         </Group>
       </Group>
 
-      <Text size="md" c="dimmed" mb="xs">
+      <Text
+        size="md"
+        c={candidate.decision_confidence < 0.4 ? "orange.4" : "dimmed"}
+        mb="xs"
+      >
         Decision confidence: {(candidate.decision_confidence * 100).toFixed(0)}%
+        {candidate.decision_confidence < 0.4 && " (low)"}
       </Text>
       <Text size="md" mb="md" lineClamp={3}>
         {candidate.summary}
@@ -207,14 +216,28 @@ function CandidateCard({ candidate }: { candidate: CandidateMatchInfo }) {
 export function MatchPage() {
   const { t } = useTranslation();
   const { data: jds } = useQuery(() => listJDs("open"));
+  const { data: hiredResumes } = useQuery(() => listResumes("hired"));
+  const { data: rejectedResumes } = useQuery(() => listResumes("rejected"));
   const [selectedJdId, setSelectedJdId] = useState<string | null>(null);
   const { execute: match, loading: matching, error: matchError } = useMutation(runMatch);
   const [result, setResult] = useState<MatchResponse | null>(null);
+  const [positiveResumeIds, setPositiveResumeIds] = useState<string[]>([]);
+  const [negativeResumeIds, setNegativeResumeIds] = useState<string[]>([]);
+
+  const toResumeOption = (resume: ResumeBrief) => ({
+    value: resume.id,
+    label: `${resume.original_filename} · ${resume.most_recent_title || resume.id.slice(0, 8)}`,
+  });
 
   const handleMatch = async () => {
     if (!selectedJdId) return;
     try {
-      const res = await match(selectedJdId);
+      const res = await match({
+        jd_id: selectedJdId,
+        candidate_statuses: ["candidate"],
+        positive_resume_ids: positiveResumeIds,
+        negative_resume_ids: negativeResumeIds,
+      });
       setResult(res);
     } catch {
       // handled by hook
@@ -236,6 +259,35 @@ export function MatchPage() {
             style={{ flex: 1, minWidth: 280 }}
             size="md"
           />
+          <Text size="sm" c="dimmed">
+            {t("match.pending_only_hint")}
+          </Text>
+        </Group>
+
+        <Group align="flex-start" grow wrap="wrap" mt="md">
+          <MultiSelect
+            data={(hiredResumes || []).map(toResumeOption)}
+            value={positiveResumeIds}
+            onChange={setPositiveResumeIds}
+            label={t("match.positive_samples")}
+            placeholder={t("match.positive_placeholder")}
+            searchable
+            clearable
+          />
+          <MultiSelect
+            data={(rejectedResumes || [])
+              .filter((resume) => !positiveResumeIds.includes(resume.id))
+              .map(toResumeOption)}
+            value={negativeResumeIds}
+            onChange={setNegativeResumeIds}
+            label={t("match.negative_samples")}
+            placeholder={t("match.negative_placeholder")}
+            searchable
+            clearable
+          />
+        </Group>
+
+        <Group justify="flex-end" mt="md">
           <GradientButton onClick={handleMatch} loading={matching} disabled={!selectedJdId}>
             {t("match.start")}
           </GradientButton>
@@ -267,6 +319,14 @@ export function MatchPage() {
                 {t("match.benchmarks")} - {result.positive_benchmark_count} HIRED / {result.negative_benchmark_count} REJECTED
               </Text>
             </Card>
+          )}
+
+          {result.ranked_candidates.some(c => c.risk_flags?.includes("LLM ranking unavailable")) && (
+            <Alert color="orange" variant="light" mb="lg" title="AI Ranking Unavailable">
+              DeepSeek ranking was unavailable for this match. Results are based on
+              retrieval similarity and keyword matching only. Decision confidence is
+              reduced — manual review is recommended.
+            </Alert>
           )}
 
           <Text size="md" c="dimmed" mb="md">

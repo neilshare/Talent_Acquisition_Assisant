@@ -62,6 +62,7 @@ class DeepSeekClient:
         user_message: str,
         temperature: float = 0.1,
         max_tokens: int = 4096,
+        model: str | None = None,
     ) -> dict[str, Any]:
         """
         调用 DeepSeek API 并解析 JSON 响应。
@@ -70,7 +71,7 @@ class DeepSeekClient:
         仅当疑似 response_format 不兼容时回退为无格式调用。
         """
         payload = {
-            "model": self._get_model(),
+            "model": model or self._get_model(),
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_message},
@@ -80,7 +81,7 @@ class DeepSeekClient:
             "response_format": {"type": "json_object"},
         }
 
-        logger.info(f"调用 DeepSeek API: model={self._get_model()}, tokens_max={max_tokens}")
+        logger.info(f"调用 DeepSeek API: model={payload['model']}, tokens_max={max_tokens}")
 
         try:
             result = await self._call_api(payload)
@@ -88,6 +89,11 @@ class DeepSeekClient:
             return self._parse_json(content)
         except httpx.HTTPStatusError as e:
             code = e.response.status_code
+            resp_body = ""
+            try:
+                resp_body = e.response.text[:500]
+            except Exception:
+                pass
             if code == 400 and "response_format" in str(e).lower():
                 logger.info("response_format 不支持，回退为无格式调用")
                 payload.pop("response_format", None)
@@ -96,11 +102,14 @@ class DeepSeekClient:
                     content = result["choices"][0]["message"]["content"]
                     return self._parse_json(content)
                 except Exception as fallback_error:
-                    logger.error(f"DeepSeek 回退调用也失败: {fallback_error}")
+                    logger.error("DeepSeek 回退调用也失败: model=%s error=%s",
+                                 payload.get("model"), fallback_error)
                     raise
+            logger.error("DeepSeek HTTP %s: model=%s body=%s", code, payload.get("model"), resp_body)
             raise
         except Exception as e:
-            logger.error(f"DeepSeek API 调用失败: {e}")
+            logger.error("DeepSeek API 调用失败: model=%s error=%s type=%s",
+                         payload.get("model"), e, type(e).__name__)
             raise
 
     async def chat_text(
