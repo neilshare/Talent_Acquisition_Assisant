@@ -339,17 +339,23 @@ async def _parse_resume_with_timeout(redacted_text: str) -> tuple[ParsedResume, 
             ),
             timeout=settings.resume_extract_timeout_seconds,
         )
-        structured_data = ParsedResume(**result)
+        from app.services.deepseek_client import coerce_resume_data
+        coerced = coerce_resume_data(result)
+        structured_data = ParsedResume(**coerced)
         return structured_data, _calc_parse_confidence(structured_data)
     except asyncio.TimeoutError:
         logger.warning(
-            "DeepSeek 简历解析超时（%.1fs），使用空结构",
+            "DeepSeek 简历解析超时（%.1fs），回退到启发式解析",
             settings.resume_extract_timeout_seconds,
         )
-        return ParsedResume(), 0.0
+        from app.services.fallback_parser import heuristic_parse_resume
+        fallback_data = heuristic_parse_resume(redacted_text)
+        return fallback_data, 0.0
     except Exception as e:
-        logger.warning(f"DeepSeek 简历解析失败，使用空结构: {e}")
-        return ParsedResume(), 0.0
+        logger.warning(f"DeepSeek 简历解析失败，回退到启发式解析: {e}")
+        from app.services.fallback_parser import heuristic_parse_resume
+        fallback_data = heuristic_parse_resume(redacted_text)
+        return fallback_data, 0.0
 
 
 def _build_chunks(data: ParsedResume, raw_text: str) -> list[dict]:

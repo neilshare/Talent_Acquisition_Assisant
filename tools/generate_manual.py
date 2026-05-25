@@ -341,8 +341,8 @@ def chapter1(pdf):
     )
     pdf.body(
         "系统采用前后端分离架构：后端基于 Python FastAPI 提供 RESTful API，前端使用 "
-        "React + TypeScript + Mantine UI 构建现代化单页面应用。数据存储采用 PostgreSQL "
-        "数据库，并利用 pgvector 扩展实现高性能向量检索。AI 能力由 DeepSeek V4 Pro "
+        "React + TypeScript + Mantine UI 构建现代化单页面应用。数据存储采用 SQLite "
+        "数据库，并利用 sqlite-vec 扩展实现高性能向量检索。AI 能力由 DeepSeek V4 Pro "
         "大模型和本地运行的 BGE-M3 嵌入模型共同支撑。"
     )
 
@@ -390,9 +390,9 @@ def chapter2(pdf):
             ["图标", "Tabler Icons React", "MIT 开源图标集"],
             ["后端框架", "FastAPI", "Python 3.12, ASGI"],
             ["ASGI 服务器", "Uvicorn", "端口 8000, 支持热重载"],
-            ["ORM", "SQLAlchemy 2.0", "异步模式 (asyncpg 驱动)"],
+            ["ORM", "SQLAlchemy 2.0", "异步模式 (aiosqlite 驱动)"],
             ["数据验证", "Pydantic v2", "请求/响应模型校验"],
-            ["数据库", "PostgreSQL 16 + pgvector", "向量检索 + GIN 全文索引"],
+            ["数据库", "SQLite + sqlite-vec", "向量检索 + FTS5 全文搜索"],
             ["向量模型", "BGE-M3", "sentence-transformers, 本地 CPU 推理"],
             ["LLM API", "DeepSeek V4 Pro", "deepseek-chat 模型, httpx 客户端"],
             ["LLM 重试", "tenacity", "指数退避, 最多 3 次重试"],
@@ -476,7 +476,7 @@ def chapter3(pdf):
                  "个人总结、工作经历、教育背景、技能列表（含年限等级）、证书、语言能力、行业领域、"
                  "预估职级和工作年限。")
     pdf.numbered(4, "分块与向量化：将结构化简历按摘要、技能、工作经历等语义段分块，使用 BGE-M3 模型生成 "
-                 "1024 维向量嵌入，存入 pgvector 的 HNSW 索引。")
+                 "1024 维向量嵌入，存入 sqlite-vec 向量表。")
     pdf.numbered(5, "PII 加密存储：原始 PII 使用 Fernet 对称加密后存入独立的 resume_pii 表，与主表物理隔离。")
 
     # 3.2
@@ -507,8 +507,8 @@ def chapter3(pdf):
     )
     pdf.sub_heading("路径一：候选人检索 (Candidate Retrieval)")
     pdf.body(
-        "使用混合搜索策略：向量余弦相似度 (pgvector <=> 操作符) 与 BM25 全文搜索 "
-        "(PostgreSQL plainto_tsquery + ts_rank) 的加权组合。默认权重 α=0.7（70% 向量 + 30% BM25），"
+        "使用混合搜索策略：向量余弦相似度 (sqlite-vec) 与 BM25 全文搜索 "
+        "(SQLite FTS5 + BM25) 的加权组合。默认权重 α=0.7（70% 向量 + 30% BM25），"
         "可兼顾语义匹配和关键词精确匹配。查询 resume_chunks 表后，按候选人聚合去重，取最高分，返回 Top-50。"
     )
     pdf.sub_heading("路径二：历史标杆检索 (Benchmark Retrieval)")
@@ -562,7 +562,7 @@ def chapter4(pdf):
             ["Python", "3.11+", "3.12"],
             ["Node.js", "18+", "20 LTS"],
             ["Docker", "24+", "27+ with Docker Compose v2"],
-            ["PostgreSQL", "16 (含 pgvector 扩展)", "16 (Docker 提供)"],
+            ["SQLite", "无需安装 (文件数据库)", "自动创建于 data/ 目录"],
         ],
         col_widths=[35, 70, 70],
     )
@@ -588,24 +588,18 @@ def chapter4(pdf):
     pdf.numbered(3, "服务启动后：后端 API http://localhost:8000，前端 http://localhost:3000（需单独启动前端或构建生产版本）。")
 
     pdf.info_box("提示",
-        "docker-compose.yml 中定义了两个服务：db（PostgreSQL 16 + pgvector，端口 5432）"
-        "和 api（FastAPI 后端，端口 8000）。api 服务依赖 db 的健康检查通过后才会启动。"
-        "init.sql 脚本会自动创建 pgvector 和 pg_trgm 扩展。",
+        "docker-compose.yml 中定义了 api 服务（FastAPI 后端，端口 8000）。"
+        "SQLite 数据库文件在 API 进程启动时自动创建于 data/ 目录。"
+        "sqlite-vec 和 FTS5 扩展由应用代码自动初始化，无需手动配置。",
         pdf.colors["primary"])
 
     pdf.section_heading("4.3 手动部署")
     pdf.sub_heading("4.3.1 数据库准备")
-    pdf.code_block(textwrap.dedent("""\
-    # 启动 PostgreSQL 容器
-    docker run -d --name agent-ta-db \\
-      -e POSTGRES_USER=agent_ta \\
-      -e POSTGRES_PASSWORD=agent_ta_dev \\
-      -e POSTGRES_DB=agent_ta \\
-      -p 5432:5432 \\
-      pgvector/pgvector:pg16
-
-    # 执行初始化 SQL
-    docker exec -i agent-ta-db psql -U agent_ta -d agent_ta < backend/db/init.sql"""))
+    pdf.body(
+        "Agent_TA 使用 SQLite 作为数据库，无需额外安装或配置数据库服务。"
+        "数据库文件 agent_ta.db 在 API 服务首次启动时自动创建于 data/ 目录。"
+        "向量扩展 (sqlite-vec) 和全文搜索 (FTS5) 由应用代码自动初始化。"
+    )
 
     pdf.sub_heading("4.3.2 后端启动")
     pdf.code_block(textwrap.dedent("""\
@@ -642,7 +636,7 @@ def chapter5(pdf):
     pdf.table(
         ["变量名", "默认值", "说明"],
         [
-            ["DATABASE_URL", "postgresql+asyncpg://agent_ta:agent_ta_dev@localhost:5432/agent_ta", "PostgreSQL 异步连接串"],
+            ["DATABASE_URL", "sqlite+aiosqlite:///./data/agent_ta.db", "SQLite 数据库文件路径（自动创建）"],
             ["DEEPSEEK_API_KEY", "(必填)", "DeepSeek API 密钥，从 platform.deepseek.com 获取"],
             ["DEEPSEEK_BASE_URL", "https://api.deepseek.com", "DeepSeek API 基础地址"],
             ["DEEPSEEK_MODEL", "deepseek-chat", "使用的模型标识符"],
@@ -669,10 +663,10 @@ def chapter5(pdf):
 
     pdf.section_heading("5.3 数据库配置")
     pdf.body(
-        "PostgreSQL 数据库必须启用 pgvector 和 pg_trgm 扩展。Docker 部署会自动通过 db/init.sql 完成。"
-        "如果使用外部 PostgreSQL，需要手动执行："
+        "Agent_TA 使用 SQLite 数据库，无需额外配置。数据库文件在 API 服务首次启动时自动创建。"
+        "sqlite-vec 向量扩展和 FTS5 全文搜索由应用代码在启动时自动初始化。"
+        "如果需要更换数据库文件位置，修改 DATABASE_URL 环境变量中的文件路径即可。"
     )
-    pdf.code_block("CREATE EXTENSION IF NOT EXISTS vector;\nCREATE EXTENSION IF NOT EXISTS pg_trgm;")
 
     pdf.section_heading("5.4 PII 加密密钥配置")
     pdf.body(
@@ -859,13 +853,13 @@ def chapter8(pdf):
         "解析结果包含：职位名称、部门、地点、必备技能列表、加分技能列表、学历要求、工作年限、"
         "薪资范围等。随后，系统调用 _build_jd_chunks() 函数，将 JD 按语义分为："
         "全文块、需求摘要块（必备+加分技能合并）、职责描述块。每个块独立通过 BGE-M3 编码为 "
-        "1024 维向量，存入 jd_chunks 表的 HNSW 索引。"
+        "1024 维向量，存入 jd_chunks 表的 sqlite-vec 向量存储。"
     )
 
     pdf.sub_heading("阶段 2：构建查询向量")
     pdf.body(
         "执行匹配时，系统调用 _build_jd_query_text() 构建查询文本：将 JD 标题和所有技能"
-        "（必备+加分）拼接为一句话，例如「高级后端工程师 Python Django PostgreSQL Redis 微服务 Docker Kubernetes」。"
+        "（必备+加分）拼接为一句话，例如「高级后端工程师 Python Django SQLite Redis 微服务 Docker Kubernetes」。"
         "该文本通过 BGE-M3 编码为查询向量。"
     )
 
@@ -875,9 +869,9 @@ def chapter8(pdf):
     )
     pdf.bullet(
         "路径一 (search_candidates)：在 resume_chunks 表中执行混合搜索。"
-        "SQL 查询使用加权评分公式：score = α × vector_similarity + (1-α) × ts_rank。"
-        "向量相似度使用 pgvector 的 <=> (cosine distance) 操作符，利用 HNSW 索引加速。"
-        "全文搜索使用 PostgreSQL 的 plainto_tsquery('english') + ts_rank 实现 BM25。"
+        "SQL 查询使用加权评分公式：score = α × cosine_similarity + (1-α) × bm25。"
+        "向量相似度使用 sqlite-vec 计算余弦距离，在应用层用 numpy 完成距离计算。"
+        "全文搜索使用 SQLite FTS5 扩展实现 BM25 相关性排序。"
         "结果按 resume_id 聚合，每位候选人取最高分 chunk，返回 Top-K（默认 50）。"
     )
     pdf.bullet(
@@ -1082,11 +1076,11 @@ def chapter11(pdf):
     pdf.chapter_heading("十一", "常见问题与故障排除")
 
     faqs = [
-        ("Q1: Docker Compose 启动后 API 服务无法连接数据库",
-         "原因：PostgreSQL 容器尚未完成初始化和健康检查。\n"
-         "解决：等待 10-15 秒后重试。可通过 docker compose logs db 查看数据库启动进度。"
-         "确认 init.sql 中的扩展创建成功。如果问题持续，检查 docker-compose.yml 中的 "
-         "DATABASE_URL 是否正确。"),
+        ("Q1: Docker Compose 启动后 API 服务无法启动",
+         "原因：可能是 DeepSeek API Key 未配置或 data/ 目录权限不足。\n"
+         "解决：检查 .env 中的 DEEPSEEK_API_KEY 是否配置。确认 data/ 目录存在且可写。"
+         "SQLite 数据库文件会在首次启动时自动创建，无需额外数据库服务。"
+         "如果问题持续，通过 docker compose logs api 查看详细错误日志。"),
 
         ("Q2: 上传简历后解析失败",
          "原因可能有以下几种：\n"
@@ -1117,18 +1111,17 @@ def chapter11(pdf):
          "模型文件缓存路径默认为 ~/.cache/huggingface/。"),
 
         ("Q6: 如何备份和恢复数据",
-         "备份：使用 pg_dump 导出完整数据库。\n"
-         "  docker exec agent-ta-db pg_dump -U agent_ta agent_ta > backup.sql\n"
+         "备份：直接复制 SQLite 数据库文件即可完成备份。\n"
+         "  cp data/agent_ta.db data/agent_ta_backup_$(date +%Y%m%d).db\n"
          "恢复：\n"
-         "  docker exec -i agent-ta-db psql -U agent_ta -d agent_ta < backup.sql\n"
-         "注意：备份文件包含加密的 PII 数据，需妥善保管。生产环境建议使用 PostgreSQL "
-         "的持续备份方案（如 WAL-G、pgBackRest）。"),
+         "  cp data/agent_ta_backup_20260101.db data/agent_ta.db\n"
+         "注意：备份文件包含加密的 PII 数据，需妥善保管。建议在备份前执行 "
+         "PRAGMA wal_checkpoint(TRUNCATE) 确保 WAL 日志写入主文件。"),
 
         ("Q7: 如何重置所有数据",
-         "方式一（Docker）：docker compose down -v && docker compose up -d\n"
-         "  这会删除数据库卷并重新创建。\n"
-         "方式二（手动）：连接数据库执行 DROP SCHEMA public CASCADE; "
-         "CREATE SCHEMA public; 然后重启 API 服务让 init_db() 重新建表。\n"
+         "方式一（Docker）：docker compose down && rm -f data/agent_ta.db && docker compose up -d\n"
+         "  这会删除数据库文件并重新创建。\n"
+         "方式二（手动）：直接删除 data/agent_ta.db 文件，然后重启 API 服务即可。\n"
          "注意：两种方式都会永久删除所有数据，操作前请确认备份。"),
 
         ("Q8: 前端如何切换语言",

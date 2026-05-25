@@ -220,16 +220,20 @@ async def update_jd(
                 ),
                 timeout=settings.jd_extract_timeout_seconds,
             )
-            jd.structured_data = ParsedJD(**result_parsed).model_dump()
+            from app.services.deepseek_client import coerce_jd_data
+            coerced = coerce_jd_data(result_parsed)
+            jd.structured_data = ParsedJD(**coerced).model_dump()
         except asyncio.TimeoutError:
             logger.warning(
-                "DeepSeek JD 重解析超时（%.1fs），回退到最小结构化数据",
+                "DeepSeek JD 重解析超时（%.1fs），回退到启发式解析",
                 settings.jd_extract_timeout_seconds,
             )
-            jd.structured_data = ParsedJD(title=jd.title).model_dump()
+            from app.services.fallback_parser import heuristic_parse_jd
+            jd.structured_data = heuristic_parse_jd(jd.raw_text).model_dump()
         except Exception as e:
-            logger.warning(f"DeepSeek JD 解析失败: {e}")
-            jd.structured_data = ParsedJD(title=jd.title).model_dump()
+            logger.warning(f"DeepSeek JD 解析失败，回退到启发式解析: {e}")
+            from app.services.fallback_parser import heuristic_parse_jd
+            jd.structured_data = heuristic_parse_jd(jd.raw_text).model_dump()
 
         # 重新生成 chunks 和 embeddings
         structured = ParsedJD(**jd.structured_data)
@@ -344,16 +348,26 @@ async def _process_jd_ingest(jd_id: str, raw_text: str, title: str, department: 
                 ),
                 timeout=settings.jd_extract_timeout_seconds,
             )
-            structured_data = ParsedJD(**result)
+            from app.services.deepseek_client import coerce_jd_data
+            coerced = coerce_jd_data(result)
+            structured_data = ParsedJD(**coerced)
         except asyncio.TimeoutError:
             logger.warning(
-                "DeepSeek JD 后台解析超时（%.1fs），回退到最小结构化数据",
+                "DeepSeek JD 后台解析超时（%.1fs），回退到启发式解析",
                 settings.jd_extract_timeout_seconds,
             )
-            structured_data = ParsedJD(title=title, department=department, location=location)
+            from app.services.fallback_parser import heuristic_parse_jd
+            structured_data = heuristic_parse_jd(raw_text)
+            structured_data.title = title or structured_data.title
+            structured_data.department = department or structured_data.department
+            structured_data.location = location or structured_data.location
         except Exception as e:
-            logger.warning(f"DeepSeek JD 后台解析失败: {e}")
-            structured_data = ParsedJD(title=title, department=department, location=location)
+            logger.warning(f"DeepSeek JD 后台解析失败，回退到启发式解析: {e}")
+            from app.services.fallback_parser import heuristic_parse_jd
+            structured_data = heuristic_parse_jd(raw_text)
+            structured_data.title = title or structured_data.title
+            structured_data.department = department or structured_data.department
+            structured_data.location = location or structured_data.location
         logger.info("JD 后台解析完成，耗时 %.2fs", time.perf_counter() - parse_start)
 
         chunks = _build_jd_chunks(structured_data, raw_text)

@@ -104,8 +104,8 @@ def draw_system_architecture():
     ax.text(7, 4.7, "业务服务层", ha="center", fontsize=11, fontweight="bold", color=C["text"])
 
     # ── Data Layer ──
-    box(ax, 1, 1.0, 3.5, 0.9, "PostgreSQL 16 + pgvector\n(resumes, jds, chunks,\nhistorical_hires, match_results)", C["db"], fontsize=8, bold=True)
-    box(ax, 5.5, 1.0, 3.5, 0.9, "pgvector HNSW 索引\n(1024-dim 向量)\n+ 全文搜索 GIN 索引", C["db"], fontsize=8)
+    box(ax, 1, 1.0, 3.5, 0.9, "SQLite + sqlite-vec\n(resumes, jds, chunks,\nhistorical_hires, match_results)", C["db"], fontsize=8, bold=True)
+    box(ax, 5.5, 1.0, 3.5, 0.9, "sqlite-vec 向量检索\n(1024-dim 向量)\n+ 全文搜索 FTS5", C["db"], fontsize=8)
     box(ax, 10, 1.0, 3.5, 0.9, "DeepSeek API\n(deepseek-chat)\nLLM 推理服务", C["external"], fontsize=8)
 
     # ── Arrows (layers) ──
@@ -120,7 +120,7 @@ def draw_system_architecture():
 
     # ── Legend ──
     ax.text(1, 0.3, "HTTP REST", fontsize=7, color=C["arrow"])
-    ax.text(3, 0.3, "Asyncpg", fontsize=7, color=C["arrow"])
+    ax.text(3, 0.3, "aiosqlite", fontsize=7, color=C["arrow"])
     ax.text(5.5, 0.3, "HTTP/JSON", fontsize=7, color=C["arrow"])
 
     fig.tight_layout()
@@ -158,7 +158,7 @@ def draw_rag_pipeline():
     # ── Stage 4a: Path 1 ──
     ax.text(3.5, 3.6, "路径一：候选人检索", ha="center", fontsize=11, fontweight="bold", color=C["highlight"])
     box(ax, 1, 2.5, 5, 1.2,
-        "Hybrid Search (α=0.7)\n向量相似度 (pgvector) + BM25 (全文搜索)\n→ 查询 resume_chunks 表\n→ 聚合去重取 Top-K 候选人",
+        "Hybrid Search (α=0.7)\n向量相似度 (sqlite-vec) + BM25 (FTS5)\n→ 查询 resume_chunks 表\n→ 聚合去重取 Top-K 候选人",
         C["db"], fontsize=8)
 
     # ── Stage 4b: Path 2 ──
@@ -255,8 +255,8 @@ def draw_er_diagram():
         ("chunk_type", "VARCHAR"),
         ("chunk_text", "TEXT"),
         ("embedding", "VECTOR(1024)"),
-        ("HNSW Index", "cosine"),
-        ("GIN Index", "full-text"),
+        ("sqlite-vec", "cosine"),
+        ("FTS5 Index", "full-text"),
     ], 4.0, 5.5)
 
     jd_ct, jd_top, jd_cb, jd_bot = table_entity("jds", [
@@ -328,7 +328,7 @@ def draw_er_diagram():
             bbox=dict(boxstyle="round", facecolor="white", alpha=0.8, pad=0.1))
 
     # ── Legend ──
-    ax.text(0.5, 1.5, "PK = 主键   FK = 外键   HNSW = 向量近似最近邻索引", fontsize=7, color=C["arrow"])
+    ax.text(0.5, 1.5, "PK = 主键   FK = 外键   sqlite-vec = 向量检索", fontsize=7, color=C["arrow"])
 
     fig.tight_layout()
     fig.savefig(OUT_DIR / "03_er_diagram.png", dpi=180, bbox_inches="tight", facecolor=C["bg"])

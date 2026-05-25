@@ -20,7 +20,33 @@ class ResumeBulkUploadTests(unittest.IsolatedAsyncioTestCase):
         db_path = Path("data/test_resume_bulk_upload.db")
         if db_path.exists():
             db_path.unlink()
-        await init_db()
+
+        # Reset database engine and session maker to ensure correct test DB isolation
+        from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+        from sqlalchemy.orm import sessionmaker
+        import app.database
+        
+        app.database.settings.database_url = "sqlite+aiosqlite:///data/test_resume_bulk_upload.db"
+        app.database.engine = create_async_engine(app.database.settings.database_url, echo=False)
+        app.database.AsyncSessionLocal = sessionmaker(
+            app.database.engine, class_=AsyncSession, expire_on_commit=False
+        )
+        
+        from sqlalchemy import event
+        @event.listens_for(app.database.engine.sync_engine, "connect")
+        def _new_on_connect(dbapi_connection, _connection_record):
+            import sqlite_vec
+            raw_conn = dbapi_connection._connection._connection
+            raw_conn.enable_load_extension(True)
+            sqlite_vec.load(raw_conn)
+            raw_conn.enable_load_extension(False)
+            raw_conn.execute("PRAGMA journal_mode=WAL")
+            raw_conn.execute("PRAGMA foreign_keys=ON")
+            
+        global AsyncSessionLocal
+        AsyncSessionLocal = app.database.AsyncSessionLocal
+
+        await app.database.init_db()
 
     async def asyncTearDown(self):
         db_path = Path("data/test_resume_bulk_upload.db")
